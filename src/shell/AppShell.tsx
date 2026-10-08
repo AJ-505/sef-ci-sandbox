@@ -53,6 +53,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 					</nav>
 					<div className="border-t border-border px-3 py-3">
 						<ThemeToggle theme={theme} toggle={toggle} />
+						<p className="px-2 pt-3 text-[10px] font-medium uppercase tracking-wide text-faint">
+							Pan-Atlantic University
+						</p>
 					</div>
 				</aside>
 
@@ -95,11 +98,9 @@ function Brand({ compact = false }: { compact?: boolean }) {
 			/>
 			<span className="flex flex-col leading-tight">
 				<span className="text-[13px] font-semibold tracking-tight text-ink">
-					Pan-Atlantic University
+					Student Experience
 				</span>
-				<span className="text-[11px] text-muted">
-					Student Experience Framework
-				</span>
+				<span className="text-[11px] text-muted">Framework</span>
 			</span>
 		</div>
 	);
