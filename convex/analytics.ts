@@ -22,10 +22,12 @@ function average(values: number[]): number {
 }
 
 async function riskByStudent(ctx: { db: any }): Promise<Map<Id<'students'>, Level>> {
-  const indicators = await ctx.db.query('riskIndicators').collect()
+  const indicators = await ctx.db
+    .query('riskIndicators')
+    .withIndex('by_active', (q: any) => q.eq('active', true))
+    .collect()
   const map = new Map<Id<'students'>, Level>()
   for (const indicator of indicators) {
-    if (!indicator.active) continue
     const current = map.get(indicator.studentId) ?? 'low'
     map.set(indicator.studentId, maxLevel(current, indicator.level))
   }
@@ -438,3 +440,23 @@ export const directorySummary = query({
   },
 })
 
+
+export const _probe = query({
+  args: { n: v.optional(v.number()), mode: v.optional(v.string()) },
+  handler: async (ctx, { n, mode }) => {
+    if (mode === 'collect_index') {
+      const rows = await ctx.db.query('signals').withIndex('by_occurred_at').order('desc').collect()
+      return rows.length
+    }
+    if (mode === 'collect_full') {
+      const rows = await ctx.db.query('signals').collect()
+      return rows.length
+    }
+    const rows = await ctx.db
+      .query('signals')
+      .withIndex('by_occurred_at')
+      .order('desc')
+      .take(n ?? 12872)
+    return rows.length
+  },
+})
