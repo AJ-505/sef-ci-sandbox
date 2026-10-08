@@ -1,0 +1,390 @@
+import { v } from 'convex/values'
+import type { Infer } from 'convex/values'
+
+export const touchpointKey = v.union(
+  v.literal('sis'),
+  v.literal('student_affairs'),
+  v.literal('guidance_counselling'),
+  v.literal('medical_centre'),
+  v.literal('chaplaincy'),
+  v.literal('residence_life'),
+  v.literal('student_clubs'),
+  v.literal('student_council'),
+  v.literal('sports_rec'),
+  v.literal('work_study'),
+  v.literal('community_service'),
+  v.literal('mentoring'),
+  v.literal('museum_arts'),
+  v.literal('feedback_surveys'),
+)
+
+export const signalDomain = v.union(
+  v.literal('academic'),
+  v.literal('engagement'),
+  v.literal('wellbeing'),
+  v.literal('support'),
+  v.literal('financial'),
+  v.literal('residence'),
+  v.literal('co_curricular'),
+)
+
+export const riskType = v.union(
+  v.literal('attendance'),
+  v.literal('academic'),
+  v.literal('wellbeing'),
+  v.literal('financial'),
+  v.literal('residence'),
+  v.literal('engagement'),
+)
+
+export const severity = v.union(v.literal('low'), v.literal('medium'), v.literal('high'), v.literal('critical'))
+
+export const supportUnit = v.union(
+  v.literal('guidance_counselling'),
+  v.literal('medical_centre'),
+  v.literal('residence_life'),
+  v.literal('academic_support'),
+  v.literal('mentoring'),
+  v.literal('student_affairs'),
+)
+
+export const alertStatus = v.union(v.literal('open'), v.literal('assigned'), v.literal('in_progress'), v.literal('resolved'))
+
+export const actionStatus = v.union(v.literal('pending'), v.literal('active'), v.literal('completed'), v.literal('declined'))
+
+export const studentStatus = v.union(v.literal('active'), v.literal('at_risk'), v.literal('on_leave'), v.literal('graduated'))
+
+export const residenceType = v.union(v.literal('on_campus'), v.literal('off_campus'), v.literal('commuter'))
+
+export const gender = v.union(v.literal('male'), v.literal('female'))
+
+export const hubKey = v.union(v.literal('mentorship'), v.literal('residence'), v.literal('student_life'))
+
+export const mentorshipRequestStatus = v.union(
+  v.literal('pending'),
+  v.literal('matched'),
+  v.literal('active'),
+  v.literal('completed'),
+  v.literal('declined'),
+)
+
+export const mentorStatus = v.union(v.literal('available'), v.literal('at_capacity'), v.literal('inactive'))
+
+export const housingIssueType = v.union(
+  v.literal('maintenance'),
+  v.literal('noise'),
+  v.literal('roommate'),
+  v.literal('security'),
+  v.literal('utility'),
+  v.literal('welfare'),
+  v.literal('facilities'),
+)
+
+export const housingIssueStatus = v.union(v.literal('open'), v.literal('in_progress'), v.literal('resolved'))
+
+export const electionStatus = v.union(
+  v.literal('upcoming'),
+  v.literal('nominations'),
+  v.literal('campaigning'),
+  v.literal('voting'),
+  v.literal('closed'),
+)
+
+export const councilPosition = v.union(
+  v.literal('president'),
+  v.literal('vice_president'),
+  v.literal('general_secretary'),
+  v.literal('financial_secretary'),
+  v.literal('social_director'),
+  v.literal('sports_director'),
+  v.literal('public_relations_officer'),
+)
+
+export const clubCategory = v.union(
+  v.literal('academic'),
+  v.literal('arts'),
+  v.literal('enterprise'),
+  v.literal('service'),
+  v.literal('technology'),
+  v.literal('leadership'),
+)
+
+export const eventType = v.union(
+  v.literal('social'),
+  v.literal('sports'),
+  v.literal('cultural'),
+  v.literal('career'),
+  v.literal('community'),
+  v.literal('spiritual'),
+)
+
+export type TouchpointKey = Infer<typeof touchpointKey>
+export type SignalDomain = Infer<typeof signalDomain>
+export type RiskType = Infer<typeof riskType>
+export type Severity = Infer<typeof severity>
+export type SupportUnit = Infer<typeof supportUnit>
+export type AlertStatus = Infer<typeof alertStatus>
+export type ActionStatus = Infer<typeof actionStatus>
+export type StudentStatus = Infer<typeof studentStatus>
+export type Residence = Infer<typeof residenceType>
+export type Gender = Infer<typeof gender>
+export type HubKey = Infer<typeof hubKey>
+export type MentorshipRequestStatus = Infer<typeof mentorshipRequestStatus>
+export type MentorStatus = Infer<typeof mentorStatus>
+export type HousingIssueType = Infer<typeof housingIssueType>
+export type HousingIssueStatus = Infer<typeof housingIssueStatus>
+export type ElectionStatus = Infer<typeof electionStatus>
+export type CouncilPosition = Infer<typeof councilPosition>
+export type ClubCategory = Infer<typeof clubCategory>
+export type EventType = Infer<typeof eventType>
+
+export const TOUCHPOINT_KEYS = touchpointKey.members.map((member) => member.value) as TouchpointKey[]
+export const SIGNAL_DOMAINS = signalDomain.members.map((member) => member.value) as SignalDomain[]
+export const RISK_TYPES = riskType.members.map((member) => member.value) as RiskType[]
+export const SEVERITIES = severity.members.map((member) => member.value) as Severity[]
+export const SUPPORT_UNITS = supportUnit.members.map((member) => member.value) as SupportUnit[]
+export const ALERT_STATUSES = alertStatus.members.map((member) => member.value) as AlertStatus[]
+export const ACTION_STATUSES = actionStatus.members.map((member) => member.value) as ActionStatus[]
+export const STUDENT_STATUSES = studentStatus.members.map((member) => member.value) as StudentStatus[]
+export const GENDERS = gender.members.map((member) => member.value) as Gender[]
+export const HUB_KEYS = hubKey.members.map((member) => member.value) as HubKey[]
+export const MENTORSHIP_REQUEST_STATUSES = mentorshipRequestStatus.members.map((member) => member.value) as MentorshipRequestStatus[]
+export const HOUSING_ISSUE_TYPES = housingIssueType.members.map((member) => member.value) as HousingIssueType[]
+export const HOUSING_ISSUE_STATUSES = housingIssueStatus.members.map((member) => member.value) as HousingIssueStatus[]
+export const ELECTION_STATUSES = electionStatus.members.map((member) => member.value) as ElectionStatus[]
+export const COUNCIL_POSITIONS = councilPosition.members.map((member) => member.value) as CouncilPosition[]
+export const CLUB_CATEGORIES = clubCategory.members.map((member) => member.value) as ClubCategory[]
+export const EVENT_TYPES = eventType.members.map((member) => member.value) as EventType[]
+
+export const TOUCHPOINT_LABELS: Record<TouchpointKey, string> = {
+  sis: 'Student Information System',
+  student_affairs: 'Student Affairs',
+  guidance_counselling: 'Guidance and Counselling',
+  medical_centre: 'Medical Centre',
+  chaplaincy: 'Chaplaincy',
+  residence_life: 'Residence Life',
+  student_clubs: 'Student Clubs',
+  student_council: 'Student Council',
+  sports_rec: 'Sports and Recreation',
+  work_study: 'Work-Study',
+  community_service: 'Community Service',
+  mentoring: 'Mentorship',
+  museum_arts: 'Yemisi Shyllon Museum of Art',
+  feedback_surveys: 'Student Feedback Surveys',
+}
+
+export const TOUCHPOINT_SHORT: Record<TouchpointKey, string> = {
+  sis: 'SIS',
+  student_affairs: 'Affairs',
+  guidance_counselling: 'Counselling',
+  medical_centre: 'Medical',
+  chaplaincy: 'Chaplaincy',
+  residence_life: 'Residence',
+  student_clubs: 'Clubs',
+  student_council: 'Council',
+  sports_rec: 'Sports',
+  work_study: 'Work-Study',
+  community_service: 'Service',
+  mentoring: 'Mentorship',
+  museum_arts: 'Museum',
+  feedback_surveys: 'Surveys',
+}
+
+export const TOUCHPOINT_DESCRIPTIONS: Record<TouchpointKey, string> = {
+  sis: 'Registration, continuous assessment, attendance and academic standing from the student record.',
+  student_affairs: 'Contact records, conduct matters and general student welfare administration.',
+  guidance_counselling: 'Confidential guidance sessions, wellbeing concerns and clinical referrals.',
+  medical_centre: 'Clinic visits, chronic care follow-up and appointment adherence.',
+  chaplaincy: 'Pastoral care, faith formation and the Personal Development Series.',
+  residence_life: 'Hostel occupancy, room allocation, hall incidents and welfare checks.',
+  student_clubs: 'Membership of the approved clubs and participation in club activities.',
+  student_council: 'Elections, council sessions and student representation.',
+  sports_rec: 'Intramural fixtures, inter-hostel competitions and recreation use.',
+  work_study: 'Work-study shifts, hours logged and stipend administration.',
+  community_service: 'Volunteer hours and community engagement placements.',
+  mentoring: 'Mentor matching, one-to-one sessions and engagement flags.',
+  museum_arts: 'Learning visits and programmes at the Yemisi Shyllon Museum of Art.',
+  feedback_surveys: 'Institutional experience surveys and the wellbeing pulse.',
+}
+
+export const TOUCHPOINT_HUB: Partial<Record<TouchpointKey, HubKey>> = {
+  mentoring: 'mentorship',
+  residence_life: 'residence',
+  student_council: 'student_life',
+  student_clubs: 'student_life',
+  sports_rec: 'student_life',
+}
+
+export const HUB_LABELS: Record<HubKey, string> = {
+  mentorship: 'Mentorship',
+  residence: 'Residence Life',
+  student_life: 'Student Life and Council',
+}
+
+export const HUB_DESCRIPTIONS: Record<HubKey, string> = {
+  mentorship: 'Collect mentor profiles, match mentors to students and track every pairing.',
+  residence: 'See every resident, their hall allocation and every open housing issue.',
+  student_life: 'Run council elections, manage the approved clubs and plan campus events.',
+}
+
+export const DOMAIN_LABELS: Record<SignalDomain, string> = {
+  academic: 'Academic',
+  engagement: 'Engagement',
+  wellbeing: 'Wellbeing',
+  support: 'Support',
+  financial: 'Financial',
+  residence: 'Residence',
+  co_curricular: 'Co-curricular',
+}
+
+export const RISK_LABELS: Record<RiskType, string> = {
+  attendance: 'Attendance',
+  academic: 'Academic',
+  wellbeing: 'Wellbeing',
+  financial: 'Financial',
+  residence: 'Residence',
+  engagement: 'Engagement',
+}
+
+export const RISK_DESCRIPTIONS: Record<RiskType, string> = {
+  attendance: 'Attendance and academic risk',
+  academic: 'Academic performance below band',
+  wellbeing: 'Health and mental wellbeing concern',
+  financial: 'Financial challenges',
+  residence: 'Residence issues and low engagement',
+  engagement: 'Low campus engagement',
+}
+
+export const UNIT_LABELS: Record<SupportUnit, string> = {
+  guidance_counselling: 'Guidance and Counselling',
+  medical_centre: 'Medical Centre',
+  residence_life: 'Residence Life',
+  academic_support: 'Academic Support',
+  mentoring: 'Mentorship',
+  student_affairs: 'Student Affairs',
+}
+
+export const SEVERITY_LABELS: Record<Severity, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  critical: 'Critical',
+}
+
+export const ALERT_STATUS_LABELS: Record<AlertStatus, string> = {
+  open: 'Open',
+  assigned: 'Assigned',
+  in_progress: 'In progress',
+  resolved: 'Resolved',
+}
+
+export const ACTION_STATUS_LABELS: Record<ActionStatus, string> = {
+  pending: 'Pending',
+  active: 'Active',
+  completed: 'Completed',
+  declined: 'Declined',
+}
+
+export const STUDENT_STATUS_LABELS: Record<StudentStatus, string> = {
+  active: 'Active',
+  at_risk: 'At risk',
+  on_leave: 'On leave',
+  graduated: 'Graduated',
+}
+
+export const RESIDENCE_LABELS: Record<Residence, string> = {
+  on_campus: 'On campus',
+  off_campus: 'Off campus',
+  commuter: 'Commuter',
+}
+
+export const MENTORSHIP_REQUEST_STATUS_LABELS: Record<MentorshipRequestStatus, string> = {
+  pending: 'Pending',
+  matched: 'Matched',
+  active: 'Active',
+  completed: 'Completed',
+  declined: 'Declined',
+}
+
+export const MENTOR_STATUS_LABELS: Record<MentorStatus, string> = {
+  available: 'Available',
+  at_capacity: 'At capacity',
+  inactive: 'Inactive',
+}
+
+export const HOUSING_ISSUE_TYPE_LABELS: Record<HousingIssueType, string> = {
+  maintenance: 'Maintenance',
+  noise: 'Noise',
+  roommate: 'Roommate',
+  security: 'Security',
+  utility: 'Utility',
+  welfare: 'Welfare',
+  facilities: 'Facilities',
+}
+
+export const HOUSING_ISSUE_STATUS_LABELS: Record<HousingIssueStatus, string> = {
+  open: 'Open',
+  in_progress: 'In progress',
+  resolved: 'Resolved',
+}
+
+export const ELECTION_STATUS_LABELS: Record<ElectionStatus, string> = {
+  upcoming: 'Upcoming',
+  nominations: 'Nominations',
+  campaigning: 'Campaigning',
+  voting: 'Voting',
+  closed: 'Closed',
+}
+
+export const COUNCIL_POSITION_LABELS: Record<CouncilPosition, string> = {
+  president: 'President',
+  vice_president: 'Vice President',
+  general_secretary: 'General Secretary',
+  financial_secretary: 'Financial Secretary',
+  social_director: 'Social Director',
+  sports_director: 'Sports Director',
+  public_relations_officer: 'Public Relations Officer',
+}
+
+export const CLUB_CATEGORY_LABELS: Record<ClubCategory, string> = {
+  academic: 'Academic',
+  arts: 'Arts',
+  enterprise: 'Enterprise',
+  service: 'Service',
+  technology: 'Technology',
+  leadership: 'Leadership',
+}
+
+export const EVENT_TYPE_LABELS: Record<EventType, string> = {
+  social: 'Social',
+  sports: 'Sports',
+  cultural: 'Cultural',
+  career: 'Career',
+  community: 'Community',
+  spiritual: 'Spiritual',
+}
+
+export const PAU_SCHOOLS = [
+  'School of Management and Social Sciences',
+  'School of Media and Communication',
+  'School of Science and Technology',
+] as const
+
+export type PauSchool = (typeof PAU_SCHOOLS)[number]
+
+export const PAU_PROGRAMMES: { school: PauSchool; name: string; award: string; durationYears: number }[] = [
+  { school: 'School of Management and Social Sciences', name: 'Accounting', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Management and Social Sciences', name: 'Business Administration', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Management and Social Sciences', name: 'Economics', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Management and Social Sciences', name: 'Finance', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Media and Communication', name: 'Film Studies', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Media and Communication', name: 'Information Science', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Media and Communication', name: 'Mass Communication', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Media and Communication', name: 'Strategic Communication', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Science and Technology', name: 'Computer Science', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Science and Technology', name: 'Software Engineering', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Science and Technology', name: 'Data Science', award: 'B.Sc', durationYears: 4 },
+  { school: 'School of Science and Technology', name: 'Electrical and Electronic Engineering', award: 'B.Eng', durationYears: 5 },
+  { school: 'School of Science and Technology', name: 'Mechanical Engineering', award: 'B.Eng', durationYears: 5 },
+  { school: 'School of Science and Technology', name: 'Mechatronics Engineering', award: 'B.Eng', durationYears: 5 },
+]
