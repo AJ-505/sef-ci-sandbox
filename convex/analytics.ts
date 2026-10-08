@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { query } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { supportUnit, RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUPPORT_UNITS, TOUCHPOINT_KEYS } from './constants'
+import { supportUnit, touchpointKey, RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUPPORT_UNITS, TOUCHPOINT_KEYS } from './constants'
 
 const DAY = 86_400_000
 const LEVEL_ORDER = ['low', 'medium', 'high', 'critical'] as const
@@ -441,22 +441,31 @@ export const directorySummary = query({
 })
 
 
-export const _probe = query({
-  args: { n: v.optional(v.number()), mode: v.optional(v.string()) },
-  handler: async (ctx, { n, mode }) => {
-    if (mode === 'collect_index') {
-      const rows = await ctx.db.query('signals').withIndex('by_occurred_at').order('desc').collect()
-      return rows.length
-    }
-    if (mode === 'collect_full') {
-      const rows = await ctx.db.query('signals').collect()
-      return rows.length
-    }
-    const rows = await ctx.db
+export const touchpointDetail = query({
+  args: { source: touchpointKey, limit: v.optional(v.number()) },
+  handler: async (ctx, { source, limit }) => {
+    const recent = await ctx.db
       .query('signals')
-      .withIndex('by_occurred_at')
+      .withIndex('by_source_occurred', (q) => q.eq('source', source))
       .order('desc')
-      .take(n ?? 12872)
-    return rows.length
+      .take(limit ?? 25)
+    const students = new Map<Id<'students'>, Doc<'students'>>()
+    for (const signal of recent) {
+      if (!students.has(signal.studentId)) {
+        const student = await ctx.db.get(signal.studentId)
+        if (student) students.set(signal.studentId, student)
+      }
+    }
+    const counts = { low: 0, medium: 0, high: 0, critical: 0 }
+    for (const signal of recent) counts[signal.severity] += 1
+    return {
+      source,
+      recent: recent.map((signal) => ({
+        ...signal,
+        studentName: students.get(signal.studentId)?.fullName ?? 'Unknown',
+        studentNumber: students.get(signal.studentId)?.studentNumber ?? '',
+      })),
+      counts,
+    }
   },
 })

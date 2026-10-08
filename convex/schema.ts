@@ -57,7 +57,8 @@ export default defineSchema({
     .index('by_source', ['source'])
     .index('by_domain', ['domain'])
     .index('by_occurred_at', ['occurredAt'])
-    .index('by_student_occurred', ['studentId', 'occurredAt']),
+    .index('by_student_occurred', ['studentId', 'occurredAt'])
+    .index('by_source_occurred', ['source', 'occurredAt']),
 
   riskIndicators: defineTable({
     studentId: v.id('students'),

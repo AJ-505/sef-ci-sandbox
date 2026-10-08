@@ -1,5 +1,6 @@
 import { DOMAIN_LABELS, TOUCHPOINT_LABELS } from "@convex/constants";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { MetricCard } from "@/design-system/metrics";
 import { Badge, Panel, PanelBody } from "@/design-system/ui";
 import { formatCompact, relativeTime } from "@/lib/format";
@@ -57,66 +58,73 @@ export function TouchpointsPage() {
 							const domain = TOUCHPOINT_GROUP[row.source];
 							const color = DOMAIN_COLOR_VAR[domain];
 							return (
-								<Panel key={row.source}>
-									<PanelBody className="pt-4">
-										<div className="flex items-start justify-between gap-3">
-											<div className="flex items-center gap-2.5">
-												<span
-													className="grid size-8 place-items-center rounded-md text-xs font-bold"
-													style={{
-														background: `color-mix(in srgb, ${color} 15%, transparent)`,
-														color,
-													}}
-												>
-													{TOUCHPOINT_LABELS[row.source]
-														.split(" ")
-														.map((word) => word[0])
-														.slice(0, 2)
-														.join("")}
-												</span>
+								<Link
+									key={row.source}
+									to="/touchpoints/$source"
+									params={{ source: row.source }}
+									className="block transition-opacity hover:opacity-90"
+								>
+									<Panel>
+										<PanelBody className="pt-4">
+											<div className="flex items-start justify-between gap-3">
+												<div className="flex items-center gap-2.5">
+													<span
+														className="grid size-8 place-items-center rounded-md text-xs font-bold"
+														style={{
+															background: `color-mix(in srgb, ${color} 15%, transparent)`,
+															color,
+														}}
+													>
+														{TOUCHPOINT_LABELS[row.source]
+															.split(" ")
+															.map((word) => word[0])
+															.slice(0, 2)
+															.join("")}
+													</span>
+													<div>
+														<p className="text-sm font-medium text-ink">
+															{TOUCHPOINT_LABELS[row.source]}
+														</p>
+														<p className="text-[11px] text-muted">
+															{DOMAIN_LABELS[domain]}
+														</p>
+													</div>
+												</div>
+												<Badge tone={row.active ? "accent" : "neutral"}>
+													{row.active ? "Active" : "Idle"}
+												</Badge>
+											</div>
+											<div className="mt-4 flex items-end justify-between">
 												<div>
-													<p className="text-sm font-medium text-ink">
-														{TOUCHPOINT_LABELS[row.source]}
+													<p className="numeric text-2xl font-semibold text-ink">
+														{formatCompact(row.count)}
 													</p>
 													<p className="text-[11px] text-muted">
-														{DOMAIN_LABELS[domain]}
+														signals captured
 													</p>
 												</div>
+												<div className="text-right">
+													<p className="numeric text-sm font-medium text-risk-high">
+														{row.negative}
+													</p>
+													<p className="text-[11px] text-muted">flagged</p>
+												</div>
 											</div>
-											<Badge tone={row.active ? "accent" : "neutral"}>
-												{row.active ? "Active" : "Idle"}
-											</Badge>
-										</div>
-										<div className="mt-4 flex items-end justify-between">
-											<div>
-												<p className="numeric text-2xl font-semibold text-ink">
-													{formatCompact(row.count)}
-												</p>
-												<p className="text-[11px] text-muted">
-													signals captured
-												</p>
+											<div className="mt-3 h-1.5 overflow-hidden rounded-full bg-panel-muted">
+												<span
+													className="block h-full rounded-full"
+													style={{
+														width: `${(row.count / maxCount) * 100}%`,
+														background: color,
+													}}
+												/>
 											</div>
-											<div className="text-right">
-												<p className="numeric text-sm font-medium text-risk-high">
-													{row.negative}
-												</p>
-												<p className="text-[11px] text-muted">flagged</p>
-											</div>
-										</div>
-										<div className="mt-3 h-1.5 overflow-hidden rounded-full bg-panel-muted">
-											<span
-												className="block h-full rounded-full"
-												style={{
-													width: `${(row.count / maxCount) * 100}%`,
-													background: color,
-												}}
-											/>
-										</div>
-										<p className="mt-2 text-[11px] text-muted">
-											Last signal {relativeTime(row.lastAt)}
-										</p>
-									</PanelBody>
-								</Panel>
+											<p className="mt-2 text-[11px] text-muted">
+												Last signal {relativeTime(row.lastAt)}
+											</p>
+										</PanelBody>
+									</Panel>
+								</Link>
 							);
 						})}
 				</div>

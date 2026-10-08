@@ -17,6 +17,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TouchpointsRouteImport } from './routes/touchpoints'
 import { Route as StudentsIndexRouteImport } from './routes/students/index'
 import { Route as StudentsStudentIdRouteImport } from './routes/students/$studentId'
+import { Route as TouchpointsSourceRouteImport } from './routes/touchpoints.$source'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +59,11 @@ const StudentsStudentIdRoute = StudentsStudentIdRouteImport.update({
   path: '/students/$studentId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TouchpointsSourceRoute = TouchpointsSourceRouteImport.update({
+  id: '/$source',
+  path: '/$source',
+  getParentRoute: () => TouchpointsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -65,8 +71,9 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/schools': typeof SchoolsRoute
   '/support': typeof SupportRoute
-  '/touchpoints': typeof TouchpointsRoute
+  '/touchpoints': typeof TouchpointsRouteWithChildren
   '/students/$studentId': typeof StudentsStudentIdRoute
+  '/touchpoints/$source': typeof TouchpointsSourceRoute
   '/students/': typeof StudentsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -75,8 +82,9 @@ export interface FileRoutesByTo {
   '/analytics': typeof AnalyticsRoute
   '/schools': typeof SchoolsRoute
   '/support': typeof SupportRoute
-  '/touchpoints': typeof TouchpointsRoute
+  '/touchpoints': typeof TouchpointsRouteWithChildren
   '/students/$studentId': typeof StudentsStudentIdRoute
+  '/touchpoints/$source': typeof TouchpointsSourceRoute
   '/students': typeof StudentsIndexRoute
 }
 export interface FileRoutesById {
@@ -86,8 +94,9 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/schools': typeof SchoolsRoute
   '/support': typeof SupportRoute
-  '/touchpoints': typeof TouchpointsRoute
+  '/touchpoints': typeof TouchpointsRouteWithChildren
   '/students/$studentId': typeof StudentsStudentIdRoute
+  '/touchpoints/$source': typeof TouchpointsSourceRoute
   '/students/': typeof StudentsIndexRoute
 }
 export interface FileRouteTypes {
@@ -100,6 +109,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/touchpoints'
     | '/students/$studentId'
+    | '/touchpoints/$source'
     | '/students/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -110,6 +120,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/touchpoints'
     | '/students/$studentId'
+    | '/touchpoints/$source'
     | '/students'
   id:
     | '__root__'
@@ -120,6 +131,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/touchpoints'
     | '/students/$studentId'
+    | '/touchpoints/$source'
     | '/students/'
   fileRoutesById: FileRoutesById
 }
@@ -129,7 +141,7 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   SchoolsRoute: typeof SchoolsRoute
   SupportRoute: typeof SupportRoute
-  TouchpointsRoute: typeof TouchpointsRoute
+  TouchpointsRoute: typeof TouchpointsRouteWithChildren
   StudentsStudentIdRoute: typeof StudentsStudentIdRoute
   StudentsIndexRoute: typeof StudentsIndexRoute
 }
@@ -192,8 +204,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudentsStudentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/touchpoints/$source': {
+      id: '/touchpoints/$source'
+      path: '/$source'
+      fullPath: '/touchpoints/$source'
+      preLoaderRoute: typeof TouchpointsSourceRouteImport
+      parentRoute: typeof TouchpointsRoute
+    }
   }
 }
+
+interface TouchpointsRouteChildren {
+  TouchpointsSourceRoute: typeof TouchpointsSourceRoute
+}
+
+const TouchpointsRouteChildren: TouchpointsRouteChildren = {
+  TouchpointsSourceRoute: TouchpointsSourceRoute,
+}
+
+const TouchpointsRouteWithChildren = TouchpointsRoute._addFileChildren(
+  TouchpointsRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -201,7 +232,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   SchoolsRoute: SchoolsRoute,
   SupportRoute: SupportRoute,
-  TouchpointsRoute: TouchpointsRoute,
+  TouchpointsRoute: TouchpointsRouteWithChildren,
   StudentsStudentIdRoute: StudentsStudentIdRoute,
   StudentsIndexRoute: StudentsIndexRoute,
 }
