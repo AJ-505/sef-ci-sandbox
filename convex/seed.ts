@@ -313,7 +313,7 @@ function buildStudent(rand: () => number, index: number, now: number): Generated
   const enrolledAt = Date.UTC(startYear, 8, 1) + Math.floor(rand() * 21) * DAY
 
   const signals: GeneratedStudent['signals'] = []
-  const signalCount = 4 + Math.floor(rand() * 7)
+  const signalCount = 2 + Math.floor(rand() * 3)
   for (let i = 0; i < signalCount; i++) {
     const template = weightedPick(rand, SIGNAL_TEMPLATES)
     const isNegative = template.polarity === 'negative'
@@ -441,7 +441,7 @@ export const seedReference = internalMutation({
       })
     }
 
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 12; i++) {
       const first = pick(rand, MENTOR_FIRST)
       const last = pick(rand, MENTOR_LAST)
       const expertise = [...MENTOR_EXPERTISE].sort(() => rand() - 0.5).slice(0, 2 + Math.floor(rand() * 2))
@@ -476,8 +476,8 @@ export const seedReference = internalMutation({
       nominationsOpenAt: now - 386 * DAY,
       votingOpensAt: now - 366 * DAY,
       votingClosesAt: now - 360 * DAY,
-      eligibleVoters: 1180,
-      ballotsCast: 902,
+      eligibleVoters: 280,
+      ballotsCast: 161,
     })
 
     for (const event of EVENTS) {
@@ -647,7 +647,7 @@ export const seedCandidates = internalMutation({
 export const seed = action({
   args: { count: v.optional(v.number()), seed: v.optional(v.number()) },
   handler: async (ctx, { count, seed }) => {
-    const total = count ?? 2500
+    const total = count ?? 300
     const baseSeed = seed ?? 20261008
     await ctx.runMutation(internal.seed.clear, {})
     await ctx.runMutation(internal.seed.seedReference, { seed: baseSeed })
