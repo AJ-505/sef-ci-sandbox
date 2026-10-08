@@ -62,6 +62,12 @@ export const overview = query({
     const recentSignals = signals.filter((signal) => signal.occurredAt > now - 30 * DAY)
     const activeTouchpoints = new Set(recentSignals.map((signal) => signal.source))
 
+    const housingIssues = await ctx.db.query('housingIssues').collect()
+    const mentorRequests = await ctx.db.query('mentorRequests').collect()
+    const elections = await ctx.db.query('elections').collect()
+    const events = await ctx.db.query('studentEvents').collect()
+    const openHousingIssues = housingIssues.filter((issue) => issue.status !== 'resolved')
+
     return {
       totalStudents: students.length,
       activeStudents: students.filter((student) => student.status === 'active').length,
@@ -77,6 +83,11 @@ export const overview = query({
       activeTouchpoints: activeTouchpoints.size,
       totalTouchpoints: TOUCHPOINT_KEYS.length,
       signalsLast30Days: recentSignals.length,
+      openHousingIssues: openHousingIssues.length,
+      criticalHousingIssues: openHousingIssues.filter((issue) => issue.severity === 'critical').length,
+      pendingMentorRequests: mentorRequests.filter((request) => request.status === 'pending').length,
+      liveElections: elections.filter((election) => election.status !== 'closed' && election.status !== 'upcoming').length,
+      upcomingEvents: events.filter((event) => event.startsAt > now).length,
     }
   },
 })

@@ -10,7 +10,10 @@
 
 import type * as analytics from "../analytics.js";
 import type * as constants from "../constants.js";
+import type * as mentorship from "../mentorship.js";
+import type * as residence from "../residence.js";
 import type * as seed from "../seed.js";
+import type * as studentLife from "../studentLife.js";
 
 import type {
   ApiFromModules,
@@ -21,7 +24,10 @@ import type {
 declare const fullApi: ApiFromModules<{
   analytics: typeof analytics;
   constants: typeof constants;
+  mentorship: typeof mentorship;
+  residence: typeof residence;
   seed: typeof seed;
+  studentLife: typeof studentLife;
 }>;
 
 /**

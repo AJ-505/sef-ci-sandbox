@@ -184,6 +184,43 @@ export function OverviewPage() {
 					</Panel>
 				</div>
 
+				<Panel>
+					<PanelHeader
+						title="Hub operations"
+						description="Live workload across the student affairs hubs"
+					/>
+					<PanelBody className="pt-1">
+						<ul className="divide-y divide-border">
+							<HubRow
+								to="/residence"
+								label="Open housing issues"
+								detail={`${overview.criticalHousingIssues} critical`}
+								value={overview.openHousingIssues}
+								tone="danger"
+							/>
+							<HubRow
+								to="/mentorship"
+								label="Mentor requests waiting"
+								detail="Awaiting matching"
+								value={overview.pendingMentorRequests}
+								tone="warn"
+							/>
+							<HubRow
+								to="/student-life"
+								label="Elections in progress"
+								detail="Council cycle"
+								value={overview.liveElections}
+							/>
+							<HubRow
+								to="/student-life"
+								label="Upcoming events"
+								detail="Campus calendar"
+								value={overview.upcomingEvents}
+							/>
+						</ul>
+					</PanelBody>
+				</Panel>
+
 				<div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
 					<Panel className="xl:col-span-3">
 						<PanelHeader
@@ -281,5 +318,46 @@ export function OverviewPage() {
 				</div>
 			</PageBody>
 		</>
+	);
+}
+
+function HubRow({
+	to,
+	label,
+	detail,
+	value,
+	tone,
+}: {
+	to: "/residence" | "/mentorship" | "/student-life";
+	label: string;
+	detail: string;
+	value: number;
+	tone?: "danger" | "warn";
+}) {
+	return (
+		<li>
+			<Link
+				to={to}
+				className="flex items-center gap-3 py-2.5 transition-colors hover:bg-panel-muted"
+			>
+				<div className="min-w-0 flex-1">
+					<p className="truncate text-sm font-medium text-ink">{label}</p>
+					<p className="truncate text-xs text-muted">{detail}</p>
+				</div>
+				<span
+					className={cx(
+						"numeric text-sm font-semibold",
+						tone === "danger"
+							? "text-risk-critical"
+							: tone === "warn"
+								? "text-risk-medium"
+								: "text-ink",
+					)}
+				>
+					{value}
+				</span>
+				<ArrowRight size={14} className="text-faint" />
+			</Link>
+		</li>
 	);
 }
