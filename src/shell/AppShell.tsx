@@ -88,14 +88,18 @@ function Brand({ compact = false }: { compact?: boolean }) {
 				compact ? "" : "border-b border-border px-4 py-4",
 			)}
 		>
-			<span className="grid size-8 place-items-center rounded-md bg-accent text-[13px] font-bold text-accent-ink">
-				SEF
-			</span>
+			<img
+				src="/pau-logo.png"
+				alt="Pan-Atlantic University"
+				className="h-9 w-auto shrink-0"
+			/>
 			<span className="flex flex-col leading-tight">
 				<span className="text-[13px] font-semibold tracking-tight text-ink">
-					Student Experience
+					Pan-Atlantic University
 				</span>
-				<span className="text-[11px] text-muted">Framework</span>
+				<span className="text-[11px] text-muted">
+					Student Experience Framework
+				</span>
 			</span>
 		</div>
 	);

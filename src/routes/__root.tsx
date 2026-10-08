@@ -30,14 +30,17 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 		meta: [
 			{ charSet: "utf-8" },
 			{ name: "viewport", content: "width=device-width, initial-scale=1" },
-			{ title: "Student Experience Framework" },
+			{ title: "Student Experience Framework | Pan-Atlantic University" },
 			{
 				name: "description",
 				content:
-					"A unified ecosystem for the entire student journey, from admission to graduation.",
+					"Pan-Atlantic University student affairs platform. One record for every student journey, from admission to graduation.",
 			},
 		],
-		links: [{ rel: "stylesheet", href: appCss }],
+		links: [
+			{ rel: "stylesheet", href: appCss },
+			{ rel: "icon", type: "image/png", href: "/pau-logo.png" },
+		],
 	}),
 	shellComponent: RootDocument,
 });
