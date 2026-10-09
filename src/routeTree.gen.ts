@@ -17,6 +17,8 @@ import { Route as ResidenceRouteImport } from './routes/residence'
 import { Route as SchoolsRouteImport } from './routes/schools'
 import { Route as StudentLifeRouteImport } from './routes/student-life'
 import { Route as SupportRouteImport } from './routes/support'
+import { Route as SourcesIndexRouteImport } from './routes/sources.index'
+import { Route as SourcesSourceIdRouteImport } from './routes/sources.$sourceId'
 import { Route as StudentsIndexRouteImport } from './routes/students/index'
 import { Route as StudentsStudentIdRouteImport } from './routes/students/$studentId'
 import { Route as TouchpointsIndexRouteImport } from './routes/touchpoints.index'
@@ -62,6 +64,16 @@ const SupportRoute = SupportRouteImport.update({
   path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SourcesIndexRoute = SourcesIndexRouteImport.update({
+  id: '/sources/',
+  path: '/sources/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SourcesSourceIdRoute = SourcesSourceIdRouteImport.update({
+  id: '/sources/$sourceId',
+  path: '/sources/$sourceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StudentsIndexRoute = StudentsIndexRouteImport.update({
   id: '/students/',
   path: '/students/',
@@ -92,8 +104,10 @@ export interface FileRoutesByFullPath {
   '/schools': typeof SchoolsRoute
   '/student-life': typeof StudentLifeRoute
   '/support': typeof SupportRoute
+  '/sources/$sourceId': typeof SourcesSourceIdRoute
   '/students/$studentId': typeof StudentsStudentIdRoute
   '/touchpoints/$source': typeof TouchpointsSourceRoute
+  '/sources/': typeof SourcesIndexRoute
   '/students/': typeof StudentsIndexRoute
   '/touchpoints/': typeof TouchpointsIndexRoute
 }
@@ -106,8 +120,10 @@ export interface FileRoutesByTo {
   '/schools': typeof SchoolsRoute
   '/student-life': typeof StudentLifeRoute
   '/support': typeof SupportRoute
+  '/sources/$sourceId': typeof SourcesSourceIdRoute
   '/students/$studentId': typeof StudentsStudentIdRoute
   '/touchpoints/$source': typeof TouchpointsSourceRoute
+  '/sources': typeof SourcesIndexRoute
   '/students': typeof StudentsIndexRoute
   '/touchpoints': typeof TouchpointsIndexRoute
 }
@@ -121,8 +137,10 @@ export interface FileRoutesById {
   '/schools': typeof SchoolsRoute
   '/student-life': typeof StudentLifeRoute
   '/support': typeof SupportRoute
+  '/sources/$sourceId': typeof SourcesSourceIdRoute
   '/students/$studentId': typeof StudentsStudentIdRoute
   '/touchpoints/$source': typeof TouchpointsSourceRoute
+  '/sources/': typeof SourcesIndexRoute
   '/students/': typeof StudentsIndexRoute
   '/touchpoints/': typeof TouchpointsIndexRoute
 }
@@ -137,8 +155,10 @@ export interface FileRouteTypes {
     | '/schools'
     | '/student-life'
     | '/support'
+    | '/sources/$sourceId'
     | '/students/$studentId'
     | '/touchpoints/$source'
+    | '/sources/'
     | '/students/'
     | '/touchpoints/'
   fileRoutesByTo: FileRoutesByTo
@@ -151,8 +171,10 @@ export interface FileRouteTypes {
     | '/schools'
     | '/student-life'
     | '/support'
+    | '/sources/$sourceId'
     | '/students/$studentId'
     | '/touchpoints/$source'
+    | '/sources'
     | '/students'
     | '/touchpoints'
   id:
@@ -165,8 +187,10 @@ export interface FileRouteTypes {
     | '/schools'
     | '/student-life'
     | '/support'
+    | '/sources/$sourceId'
     | '/students/$studentId'
     | '/touchpoints/$source'
+    | '/sources/'
     | '/students/'
     | '/touchpoints/'
   fileRoutesById: FileRoutesById
@@ -180,8 +204,10 @@ export interface RootRouteChildren {
   SchoolsRoute: typeof SchoolsRoute
   StudentLifeRoute: typeof StudentLifeRoute
   SupportRoute: typeof SupportRoute
+  SourcesSourceIdRoute: typeof SourcesSourceIdRoute
   StudentsStudentIdRoute: typeof StudentsStudentIdRoute
   TouchpointsSourceRoute: typeof TouchpointsSourceRoute
+  SourcesIndexRoute: typeof SourcesIndexRoute
   StudentsIndexRoute: typeof StudentsIndexRoute
   TouchpointsIndexRoute: typeof TouchpointsIndexRoute
 }
@@ -244,6 +270,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sources/': {
+      id: '/sources/'
+      path: '/sources'
+      fullPath: '/sources/'
+      preLoaderRoute: typeof SourcesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sources/$sourceId': {
+      id: '/sources/$sourceId'
+      path: '/sources/$sourceId'
+      fullPath: '/sources/$sourceId'
+      preLoaderRoute: typeof SourcesSourceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/students/': {
       id: '/students/'
       path: '/students'
@@ -284,8 +324,10 @@ const rootRouteChildren: RootRouteChildren = {
   SchoolsRoute: SchoolsRoute,
   StudentLifeRoute: StudentLifeRoute,
   SupportRoute: SupportRoute,
+  SourcesSourceIdRoute: SourcesSourceIdRoute,
   StudentsStudentIdRoute: StudentsStudentIdRoute,
   TouchpointsSourceRoute: TouchpointsSourceRoute,
+  SourcesIndexRoute: SourcesIndexRoute,
   StudentsIndexRoute: StudentsIndexRoute,
   TouchpointsIndexRoute: TouchpointsIndexRoute,
 }

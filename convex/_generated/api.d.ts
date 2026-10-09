@@ -9,10 +9,17 @@
  */
 
 import type * as analytics from "../analytics.js";
+import type * as classification from "../classification.js";
 import type * as constants from "../constants.js";
+import type * as dataSources from "../dataSources.js";
+import type * as demoForms from "../demoForms.js";
+import type * as forms from "../forms.js";
+import type * as http from "../http.js";
+import type * as ingest from "../ingest.js";
 import type * as mentorship from "../mentorship.js";
 import type * as residence from "../residence.js";
 import type * as seed from "../seed.js";
+import type * as seedSources from "../seedSources.js";
 import type * as studentLife from "../studentLife.js";
 
 import type {
@@ -23,10 +30,17 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   analytics: typeof analytics;
+  classification: typeof classification;
   constants: typeof constants;
+  dataSources: typeof dataSources;
+  demoForms: typeof demoForms;
+  forms: typeof forms;
+  http: typeof http;
+  ingest: typeof ingest;
   mentorship: typeof mentorship;
   residence: typeof residence;
   seed: typeof seed;
+  seedSources: typeof seedSources;
   studentLife: typeof studentLife;
 }>;
 

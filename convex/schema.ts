@@ -10,12 +10,17 @@ import {
   gender,
   housingIssueStatus,
   housingIssueType,
+  mappedField,
   mentorStatus,
   mentorshipRequestStatus,
   residenceType,
+  responseStatus,
   riskType,
+  ruleKind,
   severity,
   signalDomain,
+  sourceProvider,
+  sourceStatus,
   studentStatus,
   supportUnit,
   touchpointKey,
@@ -39,6 +44,7 @@ export default defineSchema({
     avatarSeed: v.string(),
   })
     .index('by_student_number', ['studentNumber'])
+    .index('by_email', ['email'])
     .index('by_school', ['school'])
     .index('by_status', ['status'])
     .index('by_cohort', ['cohort']),
@@ -52,13 +58,15 @@ export default defineSchema({
     value: v.optional(v.number()),
     severity,
     occurredAt: v.number(),
+    dataSourceId: v.optional(v.id('dataSources')),
   })
     .index('by_student', ['studentId'])
     .index('by_source', ['source'])
     .index('by_domain', ['domain'])
     .index('by_occurred_at', ['occurredAt'])
     .index('by_student_occurred', ['studentId', 'occurredAt'])
-    .index('by_source_occurred', ['source', 'occurredAt']),
+    .index('by_source_occurred', ['source', 'occurredAt'])
+    .index('by_data_source', ['dataSourceId']),
 
   riskIndicators: defineTable({
     studentId: v.id('students'),
@@ -225,4 +233,101 @@ export default defineSchema({
   })
     .index('by_type', ['type'])
     .index('by_starts_at', ['startsAt']),
+
+  dataSources: defineTable({
+    name: v.string(),
+    provider: sourceProvider,
+    description: v.string(),
+    touchpoint: touchpointKey,
+    defaultDomain: signalDomain,
+    status: sourceStatus,
+    config: v.object({
+      tenantId: v.optional(v.string()),
+      ownerType: v.optional(v.union(v.literal('user'), v.literal('group'))),
+      ownerId: v.optional(v.string()),
+      formId: v.optional(v.string()),
+      formTitle: v.optional(v.string()),
+      formUrl: v.optional(v.string()),
+      apiBaseUrl: v.optional(v.string()),
+      tokenUrl: v.optional(v.string()),
+      clientId: v.optional(v.string()),
+      secretRef: v.optional(v.string()),
+      webhookSecret: v.optional(v.string()),
+    }),
+    fieldMapping: v.array(v.object({ question: v.string(), field: mappedField })),
+    lastSyncedAt: v.optional(v.number()),
+    lastResponseAt: v.optional(v.number()),
+    responseCount: v.number(),
+    signalCount: v.number(),
+    lastError: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index('by_provider', ['provider'])
+    .index('by_status', ['status'])
+    .index('by_touchpoint', ['touchpoint'])
+    .index('by_created_at', ['createdAt']),
+
+  sourceResponses: defineTable({
+    sourceId: v.id('dataSources'),
+    externalId: v.string(),
+    submittedAt: v.number(),
+    responderEmail: v.optional(v.string()),
+    responderName: v.optional(v.string()),
+    studentNumber: v.optional(v.string()),
+    answers: v.array(v.object({ question: v.string(), answer: v.string() })),
+    raw: v.optional(v.any()),
+    domain: signalDomain,
+    risk: v.optional(riskType),
+    severity,
+    title: v.string(),
+    detail: v.string(),
+    value: v.optional(v.number()),
+    classification: v.object({
+      method: v.string(),
+      ruleName: v.optional(v.string()),
+      confidence: v.number(),
+      matchedTerms: v.array(v.string()),
+    }),
+    matchedStudentId: v.optional(v.id('students')),
+    status: responseStatus,
+    ingestedAt: v.number(),
+  })
+    .index('by_source', ['sourceId'])
+    .index('by_source_external', ['sourceId', 'externalId'])
+    .index('by_status', ['status'])
+    .index('by_submitted_at', ['submittedAt'])
+    .index('by_source_submitted', ['sourceId', 'submittedAt']),
+
+  classificationRules: defineTable({
+    name: v.string(),
+    kind: ruleKind,
+    targetQuestion: v.optional(v.string()),
+    keywords: v.array(v.string()),
+    domain: signalDomain,
+    risk: v.optional(riskType),
+    severity,
+    priority: v.number(),
+    enabled: v.boolean(),
+    builtIn: v.boolean(),
+    notes: v.string(),
+  })
+    .index('by_enabled', ['enabled'])
+    .index('by_kind', ['kind'])
+    .index('by_priority', ['priority']),
+
+  ingestionRuns: defineTable({
+    sourceId: v.id('dataSources'),
+    trigger: v.string(),
+    status: v.string(),
+    startedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+    fetched: v.number(),
+    inserted: v.number(),
+    skipped: v.number(),
+    signals: v.number(),
+    needsReview: v.number(),
+    error: v.optional(v.string()),
+  })
+    .index('by_source', ['sourceId'])
+    .index('by_started_at', ['startedAt']),
 })

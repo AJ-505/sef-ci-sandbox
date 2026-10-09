@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import type { Infer } from 'convex/values'
 import { action, internalMutation } from './_generated/server'
-import { internal } from './_generated/api'
+import { api, internal } from './_generated/api'
 import {
   actionStatus,
   alertStatus,
@@ -413,6 +413,10 @@ export const clear = internalMutation({
       'alerts',
       'riskIndicators',
       'signals',
+      'sourceResponses',
+      'ingestionRuns',
+      'classificationRules',
+      'dataSources',
       'students',
     ] as const
     for (const table of tables) {
@@ -659,6 +663,7 @@ export const seed = action({
       })
     }
     await ctx.runMutation(internal.seed.seedCandidates, { seed: baseSeed })
+    await ctx.runAction(api.seedSources.seedSources, {})
     return { students: total }
   },
 })

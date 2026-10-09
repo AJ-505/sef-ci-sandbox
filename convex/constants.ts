@@ -118,6 +118,35 @@ export const eventType = v.union(
   v.literal('spiritual'),
 )
 
+export const sourceProvider = v.union(
+  v.literal('microsoft_forms'),
+  v.literal('power_automate'),
+  v.literal('csv_upload'),
+  v.literal('manual'),
+)
+
+export const sourceStatus = v.union(
+  v.literal('connected'),
+  v.literal('syncing'),
+  v.literal('needs_attention'),
+  v.literal('error'),
+  v.literal('paused'),
+)
+
+export const responseStatus = v.union(v.literal('classified'), v.literal('needs_review'), v.literal('ignored'))
+
+export const ruleKind = v.union(v.literal('keyword'), v.literal('scale'), v.literal('field'))
+
+export const mappedField = v.union(
+  v.literal('studentNumber'),
+  v.literal('email'),
+  v.literal('name'),
+  v.literal('programme'),
+  v.literal('yearOfStudy'),
+  v.literal('narrative'),
+  v.literal('ignore'),
+)
+
 export type TouchpointKey = Infer<typeof touchpointKey>
 export type SignalDomain = Infer<typeof signalDomain>
 export type RiskType = Infer<typeof riskType>
@@ -137,6 +166,11 @@ export type ElectionStatus = Infer<typeof electionStatus>
 export type CouncilPosition = Infer<typeof councilPosition>
 export type ClubCategory = Infer<typeof clubCategory>
 export type EventType = Infer<typeof eventType>
+export type SourceProvider = Infer<typeof sourceProvider>
+export type SourceStatus = Infer<typeof sourceStatus>
+export type ResponseStatus = Infer<typeof responseStatus>
+export type RuleKind = Infer<typeof ruleKind>
+export type MappedField = Infer<typeof mappedField>
 
 export const TOUCHPOINT_KEYS = touchpointKey.members.map((member) => member.value) as TouchpointKey[]
 export const SIGNAL_DOMAINS = signalDomain.members.map((member) => member.value) as SignalDomain[]
@@ -155,6 +189,11 @@ export const ELECTION_STATUSES = electionStatus.members.map((member) => member.v
 export const COUNCIL_POSITIONS = councilPosition.members.map((member) => member.value) as CouncilPosition[]
 export const CLUB_CATEGORIES = clubCategory.members.map((member) => member.value) as ClubCategory[]
 export const EVENT_TYPES = eventType.members.map((member) => member.value) as EventType[]
+export const SOURCE_PROVIDERS = sourceProvider.members.map((member) => member.value) as SourceProvider[]
+export const SOURCE_STATUSES = sourceStatus.members.map((member) => member.value) as SourceStatus[]
+export const RESPONSE_STATUSES = responseStatus.members.map((member) => member.value) as ResponseStatus[]
+export const RULE_KINDS = ruleKind.members.map((member) => member.value) as RuleKind[]
+export const MAPPED_FIELDS = mappedField.members.map((member) => member.value) as MappedField[]
 
 export const TOUCHPOINT_LABELS: Record<TouchpointKey, string> = {
   sis: 'Student Information System',
@@ -362,6 +401,44 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   career: 'Career',
   community: 'Community',
   spiritual: 'Spiritual',
+}
+
+export const SOURCE_PROVIDER_LABELS: Record<SourceProvider, string> = {
+  microsoft_forms: 'Microsoft Forms',
+  power_automate: 'Power Automate webhook',
+  csv_upload: 'CSV or Excel export',
+  manual: 'Manual entry',
+}
+
+export const SOURCE_PROVIDER_DESCRIPTIONS: Record<SourceProvider, string> = {
+  microsoft_forms: 'Scheduled pull from the Microsoft Forms API using one Azure app registration.',
+  power_automate: 'Real time push from a Power Automate flow to a private webhook.',
+  csv_upload: 'Upload an export for backfill or for forms with no API access.',
+  manual: 'Enter a response by hand when no channel is available.',
+}
+
+export const SOURCE_STATUS_LABELS: Record<SourceStatus, string> = {
+  connected: 'Connected',
+  syncing: 'Syncing',
+  needs_attention: 'Needs attention',
+  error: 'Error',
+  paused: 'Paused',
+}
+
+export const RESPONSE_STATUS_LABELS: Record<ResponseStatus, string> = {
+  classified: 'Classified',
+  needs_review: 'Needs review',
+  ignored: 'Ignored',
+}
+
+export const MAPPED_FIELD_LABELS: Record<MappedField, string> = {
+  studentNumber: 'Student number',
+  email: 'Email address',
+  name: 'Full name',
+  programme: 'Programme',
+  yearOfStudy: 'Year of study',
+  narrative: 'Open narrative',
+  ignore: 'Ignore',
 }
 
 export const PAU_SCHOOLS = [

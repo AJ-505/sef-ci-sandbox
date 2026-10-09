@@ -1,0 +1,597 @@
+import type {
+	SignalDomain,
+	SourceProvider,
+	TouchpointKey,
+} from "@convex/constants";
+import {
+	DOMAIN_LABELS,
+	SIGNAL_DOMAINS,
+	SOURCE_PROVIDER_DESCRIPTIONS,
+	SOURCE_PROVIDER_LABELS,
+	SOURCE_STATUS_LABELS,
+	TOUCHPOINT_KEYS,
+	TOUCHPOINT_LABELS,
+} from "@convex/constants";
+import { DEMO_TEMPLATES } from "@convex/demoForms";
+import { useConvexAction, useConvexMutation } from "@convex-dev/react-query";
+import {
+	ArrowsClockwise,
+	CheckCircle,
+	CloudArrowDown,
+	Copy,
+	FileArrowUp,
+	Lightning,
+	PencilSimple,
+	Plus,
+	X,
+} from "@phosphor-icons/react";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { MetricCard } from "@/design-system/metrics";
+import {
+	Badge,
+	Button,
+	cx,
+	EmptyState,
+	Panel,
+	PanelBody,
+	PanelHeader,
+	Select,
+} from "@/design-system/ui";
+import { formatCompact, formatPercent, relativeTime } from "@/lib/format";
+import { api, convexQuery } from "@/lib/queries";
+import { PageBody, PageHeader } from "@/shell/AppShell";
+
+const PROVIDER_ICON: Record<
+	SourceProvider,
+	React.ComponentType<{
+		size?: number;
+		weight?: "regular" | "fill" | "duotone";
+		className?: string;
+	}>
+> = {
+	microsoft_forms: CloudArrowDown,
+	power_automate: Lightning,
+	csv_upload: FileArrowUp,
+	manual: PencilSimple,
+};
+
+export function SourcesPage() {
+	const { data: summary } = useSuspenseQuery(
+		convexQuery(api.dataSources.summary, {}),
+	);
+	const { data: sources } = useSuspenseQuery(
+		convexQuery(api.dataSources.list, {}),
+	);
+	const [showConnect, setShowConnect] = useState(false);
+
+	return (
+		<>
+			<PageHeader
+				title="Data sources"
+				description="Every Microsoft Form and feed that lands student data, with automatic categorisation."
+				actions={
+					<Button
+						variant="primary"
+						onClick={() => setShowConnect((value) => !value)}
+					>
+						<Plus size={15} weight="bold" />
+						Connect a source
+					</Button>
+				}
+			/>
+			<PageBody className="flex flex-col gap-5">
+				<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+					<MetricCard
+						label="Sources"
+						value={`${summary.activeSources} / ${summary.sources}`}
+						caption="Connected and healthy"
+					/>
+					<MetricCard
+						label="Responses ingested"
+						value={formatCompact(summary.responses)}
+						caption="Across every channel"
+					/>
+					<MetricCard
+						label="Auto classified"
+						value={formatPercent(summary.classifiedRate)}
+						caption={`${formatCompact(summary.classified)} categorised`}
+						tone="accent"
+					/>
+					<MetricCard
+						label="Needs review"
+						value={formatCompact(summary.needsReview)}
+						caption="Unmatched or low confidence"
+						tone={summary.needsReview > 0 ? "warn" : "default"}
+					/>
+				</div>
+
+				{showConnect ? (
+					<ConnectSourcePanel onClose={() => setShowConnect(false)} />
+				) : null}
+
+				{sources.length === 0 ? (
+					<Panel>
+						<PanelBody className="pt-4">
+							<EmptyState
+								title="No data sources yet"
+								description="Connect a Microsoft Form, a Power Automate webhook or a CSV export to begin."
+							/>
+						</PanelBody>
+					</Panel>
+				) : (
+					<div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+						{sources.map(({ source, stats }) => (
+							<SourceCard key={source._id} source={source} stats={stats} />
+						))}
+					</div>
+				)}
+			</PageBody>
+		</>
+	);
+}
+
+interface SourceRow {
+	_id: string;
+	name: string;
+	provider: SourceProvider;
+	description: string;
+	touchpoint: TouchpointKey;
+	defaultDomain: SignalDomain;
+	status: keyof typeof SOURCE_STATUS_LABELS;
+	responseCount: number;
+	signalCount: number;
+	lastSyncedAt?: number;
+	config: { formTitle?: string; formUrl?: string; formId?: string };
+}
+
+interface SourceStats {
+	responses: number;
+	negative: number;
+	needsReview: number;
+	unmatched: number;
+}
+
+function SourceCard({
+	source,
+	stats,
+}: {
+	source: SourceRow;
+	stats: SourceStats;
+}) {
+	const Icon = PROVIDER_ICON[source.provider];
+	const healthy = source.status === "connected";
+	return (
+		<Link
+			to="/sources/$sourceId"
+			params={{ sourceId: source._id }}
+			className="block transition-opacity hover:opacity-90"
+		>
+			<Panel className="h-full">
+				<PanelBody className="flex h-full flex-col pt-4">
+					<div className="flex items-start justify-between gap-3">
+						<div className="flex items-center gap-2.5">
+							<span className="grid size-8 place-items-center rounded-md bg-accent-soft text-accent">
+								<Icon size={17} weight="duotone" />
+							</span>
+							<div className="min-w-0">
+								<p className="truncate text-sm font-medium text-ink">
+									{source.name}
+								</p>
+								<p className="text-[11px] text-muted">
+									{SOURCE_PROVIDER_LABELS[source.provider]}
+								</p>
+							</div>
+						</div>
+						<Badge
+							tone={
+								healthy
+									? "accent"
+									: source.status === "error"
+										? "neutral"
+										: "outline"
+							}
+						>
+							{SOURCE_STATUS_LABELS[source.status]}
+						</Badge>
+					</div>
+
+					<p className="mt-3 line-clamp-2 text-xs text-muted">
+						{source.description}
+					</p>
+
+					<div className="mt-3 flex flex-wrap gap-1.5">
+						<Badge tone="neutral">{TOUCHPOINT_LABELS[source.touchpoint]}</Badge>
+						<Badge tone="outline">{DOMAIN_LABELS[source.defaultDomain]}</Badge>
+					</div>
+
+					<div className="mt-auto grid grid-cols-3 gap-2 pt-4">
+						<Stat label="Responses" value={formatCompact(stats.responses)} />
+						<Stat
+							label="Flagged"
+							value={formatCompact(stats.negative)}
+							tone="text-risk-high"
+						/>
+						<Stat
+							label="Review"
+							value={formatCompact(stats.needsReview)}
+							tone={stats.needsReview > 0 ? "text-risk-medium" : undefined}
+						/>
+					</div>
+					<p className="mt-2 text-[11px] text-faint">
+						{source.lastSyncedAt
+							? `Last sync ${relativeTime(source.lastSyncedAt)}`
+							: "Never synced"}
+					</p>
+				</PanelBody>
+			</Panel>
+		</Link>
+	);
+}
+
+function Stat({
+	label,
+	value,
+	tone,
+}: {
+	label: string;
+	value: string;
+	tone?: string;
+}) {
+	return (
+		<div>
+			<p className={cx("numeric text-lg font-semibold", tone ?? "text-ink")}>
+				{value}
+			</p>
+			<p className="text-[11px] text-muted">{label}</p>
+		</div>
+	);
+}
+
+function TextInput({
+	label,
+	value,
+	onChange,
+	placeholder,
+	type = "text",
+}: {
+	label: string;
+	value: string;
+	onChange: (value: string) => void;
+	placeholder?: string;
+	type?: string;
+}) {
+	return (
+		<label className="flex flex-col gap-1">
+			<span className="text-[11px] font-medium tracking-wide text-muted uppercase">
+				{label}
+			</span>
+			<input
+				type={type}
+				value={value}
+				placeholder={placeholder}
+				onChange={(event) => onChange(event.target.value)}
+				className="h-9 rounded-md border border-border bg-panel px-2.5 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none"
+			/>
+		</label>
+	);
+}
+
+function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
+	const [provider, setProvider] = useState<SourceProvider>("microsoft_forms");
+	const [name, setName] = useState("");
+	const [description, setDescription] = useState("");
+	const [touchpoint, setTouchpoint] =
+		useState<TouchpointKey>("student_affairs");
+	const [defaultDomain, setDefaultDomain] = useState<SignalDomain>("support");
+	const [tenantId, setTenantId] = useState("");
+	const [ownerId, setOwnerId] = useState("");
+	const [clientId, setClientId] = useState("");
+	const [formId, setFormId] = useState("");
+	const [secretRef, setSecretRef] = useState("MS_FORMS_CLIENT_SECRET");
+	const [created, setCreated] = useState<{
+		id: string;
+		webhookSecret: string | null;
+	} | null>(null);
+
+	const create = useMutation({
+		mutationFn: useConvexMutation(api.dataSources.create),
+	});
+	const connectDemo = useMutation({
+		mutationFn: useConvexAction(api.forms.connectDemo),
+	});
+
+	const canSubmit =
+		name.trim().length > 0 &&
+		(provider !== "microsoft_forms" ||
+			(tenantId && ownerId && clientId && formId));
+
+	function submit() {
+		if (!canSubmit) return;
+		create.mutate(
+			{
+				name: name.trim(),
+				provider,
+				description:
+					description.trim() || SOURCE_PROVIDER_DESCRIPTIONS[provider],
+				touchpoint,
+				defaultDomain,
+				config:
+					provider === "microsoft_forms"
+						? {
+								tenantId: tenantId.trim(),
+								ownerType: "user",
+								ownerId: ownerId.trim(),
+								clientId: clientId.trim(),
+								formId: formId.trim(),
+								secretRef: secretRef.trim(),
+							}
+						: {},
+				fieldMapping: [],
+			},
+			{
+				onSuccess: (result) =>
+					setCreated({ id: result.id, webhookSecret: result.webhookSecret }),
+			},
+		);
+	}
+
+	if (created) {
+		return (
+			<CreatedPanel created={created} provider={provider} onClose={onClose} />
+		);
+	}
+
+	return (
+		<Panel>
+			<PanelHeader
+				title="Connect a data source"
+				description="Pick a channel. Every channel feeds the same categorisation pipeline."
+				action={
+					<Button variant="ghost" onClick={onClose} aria-label="Close">
+						<X size={15} />
+					</Button>
+				}
+			/>
+			<PanelBody className="flex flex-col gap-4">
+				<div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+					{(Object.keys(SOURCE_PROVIDER_LABELS) as SourceProvider[]).map(
+						(key) => {
+							const Icon = PROVIDER_ICON[key];
+							return (
+								<button
+									key={key}
+									type="button"
+									onClick={() => setProvider(key)}
+									className={cx(
+										"flex items-start gap-2 rounded-md border p-3 text-left transition-colors",
+										provider === key
+											? "border-accent bg-accent-soft"
+											: "border-border bg-panel hover:border-border-strong",
+									)}
+								>
+									<Icon
+										size={16}
+										weight="duotone"
+										className={provider === key ? "text-accent" : "text-muted"}
+									/>
+									<span className="flex flex-col">
+										<span className="text-xs font-medium text-ink">
+											{SOURCE_PROVIDER_LABELS[key]}
+										</span>
+										<span className="text-[11px] text-muted">
+											{SOURCE_PROVIDER_DESCRIPTIONS[key]}
+										</span>
+									</span>
+								</button>
+							);
+						},
+					)}
+				</div>
+
+				<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+					<TextInput
+						label="Source name"
+						value={name}
+						onChange={setName}
+						placeholder="Student Welfare Check-in"
+					/>
+					<div className="flex flex-col gap-1">
+						<span className="text-[11px] font-medium tracking-wide text-muted uppercase">
+							Touchpoint
+						</span>
+						<Select
+							ariaLabel="Touchpoint"
+							value={touchpoint}
+							onChange={(value) => setTouchpoint(value as TouchpointKey)}
+							options={TOUCHPOINT_KEYS.map((key) => ({
+								value: key,
+								label: TOUCHPOINT_LABELS[key],
+							}))}
+							className="h-9"
+						/>
+					</div>
+					<div className="flex flex-col gap-1">
+						<span className="text-[11px] font-medium tracking-wide text-muted uppercase">
+							Default domain
+						</span>
+						<Select
+							ariaLabel="Default domain"
+							value={defaultDomain}
+							onChange={(value) => setDefaultDomain(value as SignalDomain)}
+							options={SIGNAL_DOMAINS.map((key) => ({
+								value: key,
+								label: DOMAIN_LABELS[key],
+							}))}
+							className="h-9"
+						/>
+					</div>
+					<TextInput
+						label="Description (optional)"
+						value={description}
+						onChange={setDescription}
+						placeholder="What this form collects"
+					/>
+				</div>
+
+				{provider === "microsoft_forms" ? (
+					<div className="grid grid-cols-1 gap-3 rounded-md border border-dashed border-border p-3 md:grid-cols-2">
+						<p className="col-span-full text-[11px] text-muted">
+							From your Azure app registration. The client secret itself stays
+							in a Convex environment variable.
+						</p>
+						<TextInput
+							label="Tenant ID"
+							value={tenantId}
+							onChange={setTenantId}
+							placeholder="Contoso tenant GUID"
+						/>
+						<TextInput
+							label="Owner ID (Entra object ID)"
+							value={ownerId}
+							onChange={setOwnerId}
+							placeholder="Form owner user GUID"
+						/>
+						<TextInput
+							label="Client ID"
+							value={clientId}
+							onChange={setClientId}
+							placeholder="App registration client ID"
+						/>
+						<TextInput
+							label="Form ID"
+							value={formId}
+							onChange={setFormId}
+							placeholder="Forms response page id"
+						/>
+						<TextInput
+							label="Secret env var"
+							value={secretRef}
+							onChange={setSecretRef}
+							placeholder="MS_FORMS_CLIENT_SECRET"
+						/>
+					</div>
+				) : null}
+
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<p className="text-[11px] text-faint">
+						Or try a demo form with realistic responses right now.
+					</p>
+					<div className="flex flex-wrap gap-1.5">
+						{DEMO_TEMPLATES.map((template) => (
+							<Button
+								key={template.key}
+								variant="outline"
+								disabled={connectDemo.isPending}
+								onClick={() =>
+									connectDemo.mutate({ templateKey: template.key })
+								}
+							>
+								<CloudArrowDown size={14} />
+								{template.formTitle}
+							</Button>
+						))}
+					</div>
+				</div>
+
+				<div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+					<Button variant="ghost" onClick={onClose}>
+						Cancel
+					</Button>
+					<Button
+						variant="primary"
+						onClick={submit}
+						disabled={!canSubmit || create.isPending}
+					>
+						{create.isPending ? "Connecting" : "Connect source"}
+					</Button>
+				</div>
+				{create.isError ? (
+					<p className="text-xs text-risk-high">
+						Could not create the source. Check the fields and try again.
+					</p>
+				) : null}
+			</PanelBody>
+		</Panel>
+	);
+}
+
+function CreatedPanel({
+	created,
+	provider,
+	onClose,
+}: {
+	created: { id: string; webhookSecret: string | null };
+	provider: SourceProvider;
+	onClose: () => void;
+}) {
+	const [copied, setCopied] = useState(false);
+	const siteUrl =
+		(import.meta.env.VITE_CONVEX_SITE_URL as string | undefined) ?? "";
+	const webhookUrl = `${siteUrl}/ingest/ms-forms?source=${created.id}&key=${created.webhookSecret ?? ""}`;
+
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(webhookUrl);
+			setCopied(true);
+			setTimeout(() => setCopied(false), 1500);
+		} catch {
+			setCopied(false);
+		}
+	}
+
+	return (
+		<Panel>
+			<PanelHeader
+				title="Source connected"
+				description="The pipeline will categorise every response automatically."
+				action={
+					<Button variant="ghost" onClick={onClose} aria-label="Close">
+						<X size={15} />
+					</Button>
+				}
+			/>
+			<PanelBody className="flex flex-col gap-3">
+				<div className="flex items-center gap-2 text-sm text-ink">
+					<CheckCircle size={18} weight="fill" className="text-risk-low" />
+					{SOURCE_PROVIDER_LABELS[provider]} source created.
+				</div>
+				{provider === "power_automate" ? (
+					<div className="flex flex-col gap-2 rounded-md border border-border bg-panel-muted p-3">
+						<p className="text-[11px] font-medium tracking-wide text-muted uppercase">
+							Webhook URL for Power Automate
+						</p>
+						<code className="break-all text-xs text-ink-soft">
+							{webhookUrl}
+						</code>
+						<div className="flex gap-2">
+							<Button onClick={copy}>
+								<Copy size={14} />
+								{copied ? "Copied" : "Copy URL"}
+							</Button>
+							<Link to="/sources/$sourceId" params={{ sourceId: created.id }}>
+								<Button variant="outline">
+									<ArrowsClockwise size={14} />
+									Open source
+								</Button>
+							</Link>
+						</div>
+						<p className="text-[11px] text-muted">
+							In Power Automate, add the trigger “When a new response is
+							submitted”, then an HTTP action that POSTs the answers to this
+							URL.
+						</p>
+					</div>
+				) : (
+					<Link to="/sources/$sourceId" params={{ sourceId: created.id }}>
+						<Button variant="primary">
+							<ArrowsClockwise size={14} />
+							Open source and sync
+						</Button>
+					</Link>
+				)}
+			</PanelBody>
+		</Panel>
+	);
+}

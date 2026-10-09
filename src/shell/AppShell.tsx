@@ -5,14 +5,18 @@ import {
 	HandHeart,
 	Handshake,
 	House,
+	List,
 	Megaphone,
 	Moon,
+	PlugsConnected,
 	SquaresFour,
 	Sun,
 	Users,
 	Waves,
+	X,
 } from "@phosphor-icons/react";
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Button, cx } from "@/design-system/ui";
 import { useTheme } from "@/lib/theme";
 
@@ -22,6 +26,7 @@ const NAV = [
 	{ to: "/alerts", label: "Early alerts", icon: BellRinging },
 	{ to: "/support", label: "Support actions", icon: HandHeart },
 	{ to: "/touchpoints", label: "Touchpoints", icon: Waves },
+	{ to: "/sources", label: "Data sources", icon: PlugsConnected },
 	{ to: "/mentorship", label: "Mentorship", icon: Handshake },
 	{ to: "/residence", label: "Residence life", icon: House },
 	{ to: "/student-life", label: "Student life", icon: Megaphone },
@@ -29,10 +34,12 @@ const NAV = [
 	{ to: "/analytics", label: "Analytics", icon: ChartLineUp },
 ] as const;
 
+function usePathname() {
+	return useRouterState({ select: (state) => state.location.pathname });
+}
+
 function useIsActive() {
-	const pathname = useRouterState({
-		select: (state) => state.location.pathname,
-	});
+	const pathname = usePathname();
 	return (to: string) =>
 		to === "/" ? pathname === "/" : pathname.startsWith(to);
 }
@@ -40,46 +47,134 @@ function useIsActive() {
 export function AppShell({ children }: { children: React.ReactNode }) {
 	const { theme, toggle } = useTheme();
 	const isActive = useIsActive();
+	const [menuOpen, setMenuOpen] = useState(false);
+
+	useEffect(() => {
+		if (!menuOpen) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setMenuOpen(false);
+		};
+		document.addEventListener("keydown", onKey);
+		document.body.style.overflow = "hidden";
+		return () => {
+			document.removeEventListener("keydown", onKey);
+			document.body.style.overflow = "";
+		};
+	}, [menuOpen]);
 
 	return (
 		<div className="min-h-[100dvh] bg-surface">
 			<div className="mx-auto flex min-h-[100dvh] w-full max-w-[1600px]">
 				<aside className="sticky top-0 hidden h-[100dvh] w-60 shrink-0 flex-col border-r border-border bg-panel lg:flex">
 					<Brand />
-					<nav className="flex flex-1 flex-col gap-0.5 px-3 py-3">
-						{NAV.map((item) => (
-							<NavLink key={item.to} {...item} active={isActive(item.to)} />
-						))}
-					</nav>
-					<div className="border-t border-border px-3 py-3">
-						<ThemeToggle theme={theme} toggle={toggle} />
-						<p className="px-2 pt-3 text-[10px] font-medium uppercase tracking-wide text-faint">
-							Pan-Atlantic University
-						</p>
-					</div>
+					<SidebarNav isActive={isActive} />
+					<SidebarFooter />
 				</aside>
 
 				<div className="flex min-w-0 flex-1 flex-col">
 					<header className="sticky top-0 z-20 border-b border-border bg-panel/85 backdrop-blur-md lg:hidden">
-						<div className="flex items-center justify-between px-4 py-3">
-							<Brand compact />
+						<div className="flex items-center justify-between gap-2 px-3 py-2.5">
+							<div className="flex items-center gap-1.5">
+								<Button
+									variant="ghost"
+									onClick={() => setMenuOpen(true)}
+									aria-label="Open navigation"
+									className="size-9 p-0"
+								>
+									<List size={20} />
+								</Button>
+								<Brand compact />
+							</div>
 							<ThemeToggle theme={theme} toggle={toggle} iconOnly />
 						</div>
-						<nav className="flex gap-1 overflow-x-auto px-3 pb-2">
-							{NAV.map((item) => (
-								<NavLink
-									key={item.to}
-									{...item}
-									active={isActive(item.to)}
-									compact
-								/>
-							))}
-						</nav>
 					</header>
 					<main className="min-w-0 flex-1">{children}</main>
 				</div>
 			</div>
+
+			<div
+				className={cx(
+					"fixed inset-0 z-40 lg:hidden",
+					menuOpen ? "" : "pointer-events-none",
+				)}
+				aria-hidden={!menuOpen}
+				inert={!menuOpen}
+			>
+				<button
+					type="button"
+					aria-label="Close navigation"
+					onClick={() => setMenuOpen(false)}
+					className={cx(
+						"absolute inset-0 cursor-default bg-black/45 transition-opacity duration-200",
+						menuOpen ? "opacity-100" : "opacity-0",
+					)}
+				/>
+				<aside
+					className={cx(
+						"absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-border bg-panel shadow-raised transition-transform duration-200 ease-out",
+						menuOpen ? "translate-x-0" : "-translate-x-full",
+					)}
+				>
+					<div className="flex items-center justify-between pr-2">
+						<Brand />
+						<Button
+							variant="ghost"
+							onClick={() => setMenuOpen(false)}
+							aria-label="Close navigation"
+							className="size-9 p-0"
+						>
+							<X size={18} />
+						</Button>
+					</div>
+					<SidebarNav
+						isActive={isActive}
+						onNavigate={() => setMenuOpen(false)}
+					/>
+					<SidebarFooter />
+				</aside>
+			</div>
 		</div>
+	);
+}
+
+function SidebarNav({
+	isActive,
+	onNavigate,
+}: {
+	isActive: (to: string) => boolean;
+	onNavigate?: () => void;
+}) {
+	return (
+		<nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-3">
+			{NAV.map((item) => (
+				<NavLink
+					key={item.to}
+					{...item}
+					active={isActive(item.to)}
+					onClick={onNavigate}
+				/>
+			))}
+		</nav>
+	);
+}
+
+function SidebarFooter() {
+	return (
+		<div className="border-t border-border px-3 py-3">
+			<FooterContent />
+		</div>
+	);
+}
+
+function FooterContent() {
+	const { theme, toggle } = useTheme();
+	return (
+		<>
+			<ThemeToggle theme={theme} toggle={toggle} />
+			<p className="px-2 pt-3 text-[10px] font-medium uppercase tracking-wide text-faint">
+				Pan-Atlantic University
+			</p>
+		</>
 	);
 }
 
@@ -111,7 +206,7 @@ function NavLink({
 	label,
 	icon: Icon,
 	active,
-	compact = false,
+	onClick,
 }: {
 	to: string;
 	label: string;
@@ -120,14 +215,14 @@ function NavLink({
 		weight?: "regular" | "fill" | "duotone";
 	}>;
 	active: boolean;
-	compact?: boolean;
+	onClick?: () => void;
 }) {
 	return (
 		<Link
 			to={to}
+			onClick={onClick}
 			className={cx(
-				"inline-flex items-center gap-2.5 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors duration-150",
-				compact ? "px-2.5 py-1.5" : "px-2.5 py-2",
+				"inline-flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors duration-150",
 				active
 					? "bg-accent-soft text-accent"
 					: "text-ink-soft hover:bg-panel-muted hover:text-ink",
