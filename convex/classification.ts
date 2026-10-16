@@ -330,12 +330,14 @@ export function classify(answers: RawAnswer[], mapping: FieldMapping[], context:
 
   let value: number | undefined
   let scaleSeverityValue: Severity | undefined
+  let scaleAnswer: RawAnswer | undefined
   for (const answer of scannable) {
     const parsed = parseScale(answer.answer)
     if (parsed === undefined) continue
     const inverted = scaleDirectionIsInverted(answer.question)
     const level = scaleSeverity(parsed, inverted)
     value = value ?? parsed
+    if (!scaleSeverityValue || rankSeverity(level) > rankSeverity(scaleSeverityValue)) scaleAnswer = answer
     scaleSeverityValue = scaleSeverityValue ? worseSeverity(scaleSeverityValue, level) : level
   }
 
@@ -348,10 +350,13 @@ export function classify(answers: RawAnswer[], mapping: FieldMapping[], context:
     const text = normalize(answer.answer)
     return matchedTerms.some((term) => text.includes(normalize(term)))
   })
+  const serious = severity === 'high' || severity === 'critical'
   const detail =
     matchedTerms.length > 0 && trigger
       ? `Wrote in the ${context.sourceName} form: "${trigger.answer.trim()}"`
-      : `Sent in the ${context.sourceName} form. Nothing worrying.`
+      : serious && scaleAnswer
+        ? `Gave a serious answer to "${scaleAnswer.question.trim()}" in the ${context.sourceName} form.`
+        : `Sent in the ${context.sourceName} form. Nothing worrying.`
 
   const confidence = best ? (matchedTerms.length > 1 ? 0.94 : 0.86) : scaleSeverityValue ? 0.8 : 0.4
   const method = best ? 'keyword' : scaleSeverityValue ? 'scale' : 'default'

@@ -41,24 +41,84 @@ function scaleFor(random: () => number, inverted: boolean): string {
 }
 
 const WELLBEING_NARRATIVE: Record<string, string[]> = {
-  critical: ['I have been having thoughts of self-harm and I do not feel safe.', 'I am struggling with abuse at home and cannot cope on my own.'],
-  high: ['I feel depressed and anxious most days and I cannot cope with the workload.', 'My anxiety is overwhelming and I barely sleep.'],
-  medium: ['I am stressed about the workload and feel lonely on campus.', 'I have low mood and find it hard to stay motivated.'],
-  low: ['I am doing fine this semester and settling into campus life.', 'Classes are going well and I feel supported.'],
+  critical: [
+    'I have been having thoughts of self-harm and I do not feel safe.',
+    'I am struggling with abuse at home and cannot cope on my own.',
+    'I have been thinking about ending my life and I need help today.',
+    'I do not feel safe going back to my room and I have nowhere else to stay.',
+  ],
+  high: [
+    'I feel depressed and anxious most days and I cannot cope with the workload.',
+    'My anxiety is overwhelming and I barely sleep.',
+    'I cannot sleep and my panic attacks are getting worse every week.',
+    'I am falling behind because I cannot concentrate and I cry most days.',
+  ],
+  medium: [
+    'I am stressed about the workload and feel lonely on campus.',
+    'I have low mood and find it hard to stay motivated.',
+    'I am homesick and it is hard to make friends here.',
+    'I worry about my grades all the time and it is wearing me down.',
+  ],
+  low: [
+    'I am doing fine this semester and settling into campus life.',
+    'Classes are going well and I feel supported.',
+    'I have settled in well and my study routine is working.',
+    'I feel better than last semester and I know where to get help.',
+  ],
 }
 
 const FINANCIAL_NARRATIVE: Record<string, string[]> = {
-  critical: ['My family cannot pay the fees and I have no money for food.', 'I may be evicted from my accommodation because of unpaid rent.'],
-  high: ['I cannot afford my transport and I am in debt.', 'I am the only one paying my way and I cannot pay the tuition.'],
-  medium: ['I need help with school fees and would like to apply for a scholarship.', 'I want to apply for financial aid or a work-study placement.'],
-  low: ['I have a payment plan in place and it is manageable.', 'My bursary covered the fees this semester.'],
+  critical: [
+    'My family cannot pay the fees and I have no money for food.',
+    'I may be evicted from my accommodation because of unpaid rent.',
+    'I have not eaten properly for a week because I have no money left.',
+    'The fees are unpaid and I have been told I cannot sit the examinations.',
+  ],
+  high: [
+    'I cannot afford my transport and I am in debt.',
+    'I am the only one paying my way and I cannot pay the tuition.',
+    'I cannot buy the textbooks and my laptop has stopped working.',
+    'I owe the hostel and the money for transport is gone.',
+  ],
+  medium: [
+    'I need help with school fees and would like to apply for a scholarship.',
+    'I want to apply for financial aid or a work-study placement.',
+    'I need help with the balance on my fees before registration closes.',
+    'I would like a work-study place to cover my daily costs.',
+  ],
+  low: [
+    'I have a payment plan in place and it is manageable.',
+    'My bursary covered the fees this semester.',
+    'I paid the fees in instalments and I am on track.',
+    'My family support covers what I need this semester.',
+  ],
 }
 
 const RESIDENCE_NARRATIVE: Record<string, string[]> = {
-  critical: ['There is no water in the hostel and it is a health risk.', 'We had a break-in and the room is unsafe.'],
-  high: ['There is no electricity in the hostel and the flood damaged my things.', 'The room is unsafe and the security guard is never on duty.'],
-  medium: ['The maintenance team has not fixed a leaking pipe and there is a bad noise at night.', 'My roommate conflict has escalated and I need a room allocation change.'],
-  low: ['The hostel is clean and the facilities are working well.', 'No issues to report from my room.'],
+  critical: [
+    'There is no water in the hostel and it is a health risk.',
+    'We had a break-in and the room is unsafe.',
+    'The ceiling is falling in and we have been moved out of the room.',
+    'There is no water and no power, and the hall is unsafe at night.',
+  ],
+  high: [
+    'There is no electricity in the hostel and the flood damaged my things.',
+    'The room is unsafe and the security guard is never on duty.',
+    'The generator has been down for two weeks and I cannot study.',
+    'My roommate threatens me and I do not feel safe in the room.',
+  ],
+  medium: [
+    'The maintenance team has not fixed a leaking pipe and there is a bad noise at night.',
+    'My roommate conflict has escalated and I need a room allocation change.',
+    'The tap in the bathroom has been leaking for a month.',
+    'The noise from the common room makes it impossible to sleep.',
+  ],
+  low: [
+    'The hostel is clean and the facilities are working well.',
+    'No issues to report from my room.',
+    'The hall is quiet and everything is in order.',
+    'Maintenance fixed the light quickly and I have no complaints.',
+  ],
 }
 
 const FINANCIAL_SCALE: Record<string, string> = {
