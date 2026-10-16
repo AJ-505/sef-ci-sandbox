@@ -50,8 +50,8 @@ export function AnalyticsPage() {
 	return (
 		<>
 			<PageHeader
-				title="Analytics and dashboards"
-				description="Data processing, trends and predictive signals across the whole student experience."
+				title="Trends"
+				description="What has been happening month by month, and what needs a look."
 			/>
 			<PageBody className="flex flex-col gap-5">
 				<div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
@@ -60,7 +60,7 @@ export function AnalyticsPage() {
 						value={formatCompact(overview.totalStudents)}
 					/>
 					<MetricCard
-						label="Signals / 30d"
+						label="Records / 30d"
 						value={formatCompact(overview.signalsLast30Days)}
 					/>
 					<MetricCard
@@ -73,7 +73,7 @@ export function AnalyticsPage() {
 						value={formatDecimal(overview.averageGpa)}
 					/>
 					<MetricCard
-						label="Open alerts"
+						label="Open issues"
 						value={String(overview.openAlerts)}
 						tone="warn"
 					/>
@@ -85,8 +85,8 @@ export function AnalyticsPage() {
 
 				<Panel>
 					<PanelHeader
-						title="Signal volume by domain"
-						description="Rolling twelve months of captured interactions"
+						title="Records by area"
+						description="The last twelve months of what we recorded"
 					/>
 					<PanelBody>
 						<SignalTrendChart data={trend} />
@@ -99,8 +99,8 @@ export function AnalyticsPage() {
 				<div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
 					<Panel>
 						<PanelHeader
-							title="Domain share"
-							description="Proportion of all signals"
+							title="Share by area"
+							description="Share of all records"
 						/>
 						<PanelBody className="flex flex-col gap-3">
 							{Object.entries(domainTotals)
@@ -132,8 +132,8 @@ export function AnalyticsPage() {
 
 					<Panel>
 						<PanelHeader
-							title="Risk profile"
-							description="Active indicators by severity"
+							title="How serious the warnings are"
+							description="Open warnings, by how serious"
 						/>
 						<PanelBody className="flex flex-col gap-3">
 							{SEVERITIES.map((level) => {
@@ -167,8 +167,8 @@ export function AnalyticsPage() {
 
 					<Panel>
 						<PanelHeader
-							title="Support load"
-							description="Interventions by unit"
+							title="Support work"
+							description="Support actions by office"
 						/>
 						<PanelBody className="flex flex-col gap-3">
 							{pipeline
@@ -204,7 +204,7 @@ export function AnalyticsPage() {
 				<div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
 					<Panel>
 						<PanelHeader
-							title="Indicator matrix"
+							title="Risk types and how serious"
 							description="Every risk type against severity"
 						/>
 						<PanelBody className="pt-1">
@@ -264,7 +264,7 @@ export function AnalyticsPage() {
 
 					<Panel>
 						<PanelHeader
-							title="School comparison"
+							title="Schools side by side"
 							description="At-risk concentration by faculty"
 						/>
 						<PanelBody className="pt-1">

@@ -350,8 +350,8 @@ export function classify(answers: RawAnswer[], mapping: FieldMapping[], context:
   })
   const detail =
     matchedTerms.length > 0 && trigger
-      ? `Form "${context.sourceName}" flagged on: "${trigger.question}" -> "${trigger.answer.trim()}".`
-      : `Form "${context.sourceName}" recorded a routine response.`
+      ? `Wrote in the ${context.sourceName} form: "${trigger.answer.trim()}"`
+      : `Sent in the ${context.sourceName} form. Nothing worrying.`
 
   const confidence = best ? (matchedTerms.length > 1 ? 0.94 : 0.86) : scaleSeverityValue ? 0.8 : 0.4
   const method = best ? 'keyword' : scaleSeverityValue ? 'scale' : 'default'

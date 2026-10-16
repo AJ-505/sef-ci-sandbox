@@ -10,6 +10,7 @@ import {
   gender,
   housingIssueStatus,
   housingIssueType,
+  issueEventKind,
   mappedField,
   mentorStatus,
   mentorshipRequestStatus,
@@ -88,13 +89,11 @@ export default defineSchema({
     email: v.string(),
     title: v.string(),
     layer: staffLayer,
-    office: v.string(),
+    unit: v.optional(supportUnit),
     active: v.boolean(),
-    avatarSeed: v.string(),
   })
     .index('by_layer', ['layer'])
-    .index('by_email', ['email'])
-    .index('by_active', ['active']),
+    .index('by_email', ['email']),
 
   alerts: defineTable({
     studentId: v.id('students'),
@@ -106,19 +105,26 @@ export default defineSchema({
     summary: v.string(),
     createdAt: v.number(),
     resolvedAt: v.optional(v.number()),
+    layer: staffLayer,
     assignedStaffId: v.optional(v.id('staff')),
-    escalationLayer: v.optional(v.number()),
-    escalateNote: v.optional(v.string()),
-    escalatedAt: v.optional(v.number()),
-    dueAt: v.optional(v.number()),
+    dueAt: v.number(),
   })
     .index('by_student', ['studentId'])
-    .index('by_status', ['status'])
+    .index('by_status_and_resolved_at', ['status', 'resolvedAt'])
     .index('by_unit', ['assignedUnit'])
     .index('by_created_at', ['createdAt'])
-    .index('by_assigned_staff', ['assignedStaffId'])
-    .index('by_escalation_layer', ['escalationLayer'])
-    .index('by_due_at', ['dueAt']),
+    .index('by_layer_and_status', ['layer', 'status'])
+    .index('by_staff_and_status', ['assignedStaffId', 'status']),
+
+  issueEvents: defineTable({
+    alertId: v.id('alerts'),
+    kind: issueEventKind,
+    actorId: v.optional(v.id('staff')),
+    staffId: v.optional(v.id('staff')),
+    layer: v.optional(staffLayer),
+    note: v.string(),
+    at: v.number(),
+  }).index('by_alert_and_at', ['alertId', 'at']),
 
   supportActions: defineTable({
     studentId: v.id('students'),

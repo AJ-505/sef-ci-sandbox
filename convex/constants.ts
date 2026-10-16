@@ -52,7 +52,14 @@ export const alertStatus = v.union(v.literal('open'), v.literal('assigned'), v.l
 
 export const staffLayer = v.union(v.literal('vc'), v.literal('director'), v.literal('officer'))
 
-export const escalationLayer = v.union(v.literal(0), v.literal(1), v.literal(2))
+export const issueEventKind = v.union(
+  v.literal('assigned'),
+  v.literal('started'),
+  v.literal('escalated'),
+  v.literal('returned'),
+  v.literal('resolved'),
+  v.literal('note'),
+)
 
 export const actionStatus = v.union(v.literal('pending'), v.literal('active'), v.literal('completed'), v.literal('declined'))
 
@@ -158,7 +165,7 @@ export type Severity = Infer<typeof severity>
 export type SupportUnit = Infer<typeof supportUnit>
 export type AlertStatus = Infer<typeof alertStatus>
 export type StaffLayer = Infer<typeof staffLayer>
-export type EscalationLayer = Infer<typeof escalationLayer>
+export type IssueEventKind = Infer<typeof issueEventKind>
 export type ActionStatus = Infer<typeof actionStatus>
 export type StudentStatus = Infer<typeof studentStatus>
 export type Residence = Infer<typeof residenceType>
@@ -185,11 +192,25 @@ export const SEVERITIES = severity.members.map((member) => member.value) as Seve
 export const SUPPORT_UNITS = supportUnit.members.map((member) => member.value) as SupportUnit[]
 export const ALERT_STATUSES = alertStatus.members.map((member) => member.value) as AlertStatus[]
 export const STAFF_LAYERS = staffLayer.members.map((member) => member.value) as StaffLayer[]
-export const ESCALATION_LAYERS = escalationLayer.members.map((member) => member.value) as EscalationLayer[]
-export const STAFF_LAYER_ESCALATION: Record<StaffLayer, EscalationLayer> = {
-  officer: 0,
-  director: 1,
-  vc: 2,
+export const OPEN_ALERT_STATUSES: AlertStatus[] = ['open', 'assigned', 'in_progress']
+export const ESCALATES_TO: Record<StaffLayer, StaffLayer | null> = {
+  officer: 'director',
+  director: 'vc',
+  vc: null,
+}
+export const UNIT_FOR_RISK: Record<RiskType, SupportUnit> = {
+  attendance: 'academic_support',
+  academic: 'academic_support',
+  wellbeing: 'guidance_counselling',
+  financial: 'student_affairs',
+  residence: 'residence_life',
+  engagement: 'mentoring',
+}
+export const DUE_DAYS: Record<Severity, number> = {
+  critical: 2,
+  high: 5,
+  medium: 10,
+  low: 20,
 }
 export const ACTION_STATUSES = actionStatus.members.map((member) => member.value) as ActionStatus[]
 export const STUDENT_STATUSES = studentStatus.members.map((member) => member.value) as StudentStatus[]
@@ -274,7 +295,7 @@ export const HUB_LABELS: Record<HubKey, string> = {
 }
 
 export const HUB_DESCRIPTIONS: Record<HubKey, string> = {
-  mentorship: 'Collect mentor profiles, match mentors to students and track every pairing.',
+  mentorship: 'Keep mentor details, match mentors to students and follow every pairing.',
   residence: 'See every resident, their hall allocation and every open housing issue.',
   student_life: 'Run council elections, manage the approved clubs and plan campus events.',
 }
@@ -336,11 +357,6 @@ export const STAFF_LAYER_LABELS: Record<StaffLayer, string> = {
   officer: 'Officer',
 }
 
-export const ESCALATION_LAYER_LABELS: Record<EscalationLayer, string> = {
-  0: 'Officer work',
-  1: "Director's office",
-  2: 'Top administration',
-}
 
 export const ACTION_STATUS_LABELS: Record<ActionStatus, string> = {
   pending: 'Pending',

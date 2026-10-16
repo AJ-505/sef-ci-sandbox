@@ -1,4 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { AlertsPage } from "@/alerts/AlertsPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/alerts")({ component: AlertsPage });
+export const Route = createFileRoute("/alerts")({
+	beforeLoad: () => {
+		throw redirect({ to: "/issues", search: {} });
+	},
+});

@@ -7,18 +7,9 @@ import {
 } from "@tanstack/react-router";
 import { ConvexProvider } from "convex/react";
 import { ThemeProvider } from "@/lib/theme";
+import { ViewerProvider } from "@/lib/viewer";
 import { AppShell } from "@/shell/AppShell";
 import appCss from "@/styles.css?url";
-
-const THEME_SCRIPT = `(() => {
-  try {
-    const stored = localStorage.getItem('sef-theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const theme = stored === 'dark' || stored === 'light' ? stored : (prefersDark ? 'dark' : 'light');
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-    document.documentElement.dataset.theme = theme;
-  } catch {}
-})();`;
 
 interface RouterContext {
 	queryClient: QueryClient;
@@ -52,12 +43,14 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 		<html lang="en" suppressHydrationWarning>
 			<head>
 				<HeadContent />
-				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+				<script src="/theme.js" />
 			</head>
 			<body>
 				<ConvexProvider client={convexQueryClient.convexClient}>
 					<ThemeProvider>
-						<AppShell>{children}</AppShell>
+						<ViewerProvider>
+							<AppShell>{children}</AppShell>
+						</ViewerProvider>
 					</ThemeProvider>
 				</ConvexProvider>
 				<Scripts />

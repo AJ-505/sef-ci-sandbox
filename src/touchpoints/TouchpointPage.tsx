@@ -40,12 +40,12 @@ export function TouchpointPage() {
 					className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-ink"
 				>
 					<ArrowLeft size={14} weight="bold" />
-					Back to touchpoints
+					Back to where records come from
 				</Link>
 			</div>
 			<PageHeader
 				title={TOUCHPOINT_LABELS[source]}
-				description={`${DOMAIN_LABELS[domain]} domain · ${stat?.count ?? 0} signals captured`}
+				description={`${DOMAIN_LABELS[domain]} domain · ${stat?.count ?? 0} records collected`}
 				actions={
 					<Badge tone={stat?.active ? "accent" : "neutral"}>
 						{stat?.active ? "Active" : "Idle"}
@@ -56,7 +56,7 @@ export function TouchpointPage() {
 			<PageBody className="flex flex-col gap-5">
 				<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 					<MetricCard
-						label="Signals captured"
+						label="Records collected"
 						value={String(stat?.count ?? 0)}
 						caption="All time"
 					/>
@@ -72,22 +72,22 @@ export function TouchpointPage() {
 						caption="Latest records"
 					/>
 					<MetricCard
-						label="Last signal"
+						label="Last record"
 						value={relativeTime(stat?.lastAt ?? 0)}
-						caption="Freshest activity"
+						caption="Most recent"
 					/>
 				</div>
 
 				<Panel>
 					<PanelHeader
-						title="Recent signals"
-						description={`Latest interactions from ${TOUCHPOINT_LABELS[source]}`}
+						title="Recent records"
+						description={`Latest records from ${TOUCHPOINT_LABELS[source]}`}
 					/>
 					<PanelBody className="pt-0">
 						{data.recent.length === 0 ? (
 							<EmptyState
-								title="No signals yet"
-								description="This touchpoint has not reported any activity."
+								title="Nothing recorded yet"
+								description="Nothing has come in from here yet."
 							/>
 						) : (
 							<ul className="divide-y divide-border">
@@ -124,7 +124,7 @@ export function TouchpointPage() {
 				</Panel>
 
 				<p className="text-[11px] text-muted">
-					{flagged} of the latest {data.recent.length} signals are high or
+					{flagged} of the latest {data.recent.length} records are high or
 					critical.
 				</p>
 			</PageBody>

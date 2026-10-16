@@ -41,15 +41,15 @@ export function SupportPage() {
 	return (
 		<>
 			<PageHeader
-				title="Student support actions"
-				description="When an alert fires, the framework routes the student and tracks every intervention to completion."
+				title="Support given"
+				description="When an issue is raised, we record what was done for the student and follow it to the end."
 			/>
 			<PageBody className="flex flex-col gap-5">
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
 					<Panel className="md:col-span-2">
 						<PanelHeader
-							title="Pipeline by unit"
-							description={`${total} interventions across ${activePipeline.length} units`}
+							title="Open work by office"
+							description={`${total} support actions across ${activePipeline.length} offices`}
 						/>
 						<PanelBody className="flex flex-col gap-3">
 							{activePipeline.map((row) => (
@@ -148,9 +148,11 @@ export function SupportPage() {
 					<PanelBody className="pt-1">
 						{isPending ? (
 							<div className="flex flex-col gap-2 py-2">
-								{Array.from({ length: 5 }).map((_, index) => (
-									<Skeleton key={index} className="h-16 w-full" />
-								))}
+								{Array.from({ length: 5 }, (_, row) => `row-${row}`).map(
+									(row) => (
+										<Skeleton key={row} className="h-16 w-full" />
+									),
+								)}
 							</div>
 						) : (actions ?? []).length === 0 ? (
 							<EmptyState

@@ -69,8 +69,8 @@ export function SourcesPage() {
 	return (
 		<>
 			<PageHeader
-				title="Data sources"
-				description="Every Microsoft Form and feed that lands student data, with automatic categorisation."
+				title="Forms and sources"
+				description="Every form and feed that brings in student records. Each response is sorted for you."
 				actions={
 					<Button
 						variant="primary"
@@ -89,20 +89,20 @@ export function SourcesPage() {
 						caption="Connected and healthy"
 					/>
 					<MetricCard
-						label="Responses ingested"
+						label="Responses received"
 						value={formatCompact(summary.responses)}
-						caption="Across every channel"
+						caption="Across every form"
 					/>
 					<MetricCard
-						label="Auto classified"
+						label="Sorted for you"
 						value={formatPercent(summary.classifiedRate)}
-						caption={`${formatCompact(summary.classified)} categorised`}
+						caption={`${formatCompact(summary.classified)} sorted for you`}
 						tone="accent"
 					/>
 					<MetricCard
 						label="Needs review"
 						value={formatCompact(summary.needsReview)}
-						caption="Unmatched or low confidence"
+						caption="We could not place these"
 						tone={summary.needsReview > 0 ? "warn" : "default"}
 					/>
 				</div>
@@ -115,7 +115,7 @@ export function SourcesPage() {
 					<Panel>
 						<PanelBody className="pt-4">
 							<EmptyState
-								title="No data sources yet"
+								title="No forms or sources yet"
 								description="Connect a Microsoft Form, a Power Automate webhook or a CSV export to begin."
 							/>
 						</PanelBody>
@@ -346,8 +346,8 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 	return (
 		<Panel>
 			<PanelHeader
-				title="Connect a data source"
-				description="Pick a channel. Every channel feeds the same categorisation pipeline."
+				title="Connect a form or source"
+				description="Pick where the records come from. They all land in the same list."
 				action={
 					<Button variant="ghost" onClick={onClose} aria-label="Close">
 						<X size={15} />
@@ -399,10 +399,10 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 					/>
 					<div className="flex flex-col gap-1">
 						<span className="text-[11px] font-medium tracking-wide text-muted uppercase">
-							Touchpoint
+							Where it comes from
 						</span>
 						<Select
-							ariaLabel="Touchpoint"
+							ariaLabel="Where it comes from"
 							value={touchpoint}
 							onChange={(value) => setTouchpoint(value as TouchpointKey)}
 							options={TOUCHPOINT_KEYS.map((key) => ({
@@ -545,7 +545,7 @@ function CreatedPanel({
 		<Panel>
 			<PanelHeader
 				title="Source connected"
-				description="The pipeline will categorise every response automatically."
+				description="Every response is sorted for you automatically."
 				action={
 					<Button variant="ghost" onClick={onClose} aria-label="Close">
 						<X size={15} />

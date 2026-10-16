@@ -12,11 +12,15 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as AssignmentRouteImport } from './routes/assignment'
 import { Route as MentorshipRouteImport } from './routes/mentorship'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResidenceRouteImport } from './routes/residence'
 import { Route as SchoolsRouteImport } from './routes/schools'
 import { Route as StudentLifeRouteImport } from './routes/student-life'
 import { Route as SupportRouteImport } from './routes/support'
+import { Route as IssuesIndexRouteImport } from './routes/issues.index'
+import { Route as IssuesAlertIdRouteImport } from './routes/issues.$alertId'
 import { Route as SourcesIndexRouteImport } from './routes/sources.index'
 import { Route as SourcesSourceIdRouteImport } from './routes/sources.$sourceId'
 import { Route as StudentsIndexRouteImport } from './routes/students/index'
@@ -39,9 +43,19 @@ const AnalyticsRoute = AnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AssignmentRoute = AssignmentRouteImport.update({
+  id: '/assignment',
+  path: '/assignment',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MentorshipRoute = MentorshipRouteImport.update({
   id: '/mentorship',
   path: '/mentorship',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResidenceRoute = ResidenceRouteImport.update({
@@ -62,6 +76,16 @@ const StudentLifeRoute = StudentLifeRouteImport.update({
 const SupportRoute = SupportRouteImport.update({
   id: '/support',
   path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IssuesIndexRoute = IssuesIndexRouteImport.update({
+  id: '/issues/',
+  path: '/issues/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IssuesAlertIdRoute = IssuesAlertIdRouteImport.update({
+  id: '/issues/$alertId',
+  path: '/issues/$alertId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SourcesIndexRoute = SourcesIndexRouteImport.update({
@@ -99,14 +123,18 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
+  '/assignment': typeof AssignmentRoute
   '/mentorship': typeof MentorshipRoute
+  '/reports': typeof ReportsRoute
   '/residence': typeof ResidenceRoute
   '/schools': typeof SchoolsRoute
   '/student-life': typeof StudentLifeRoute
   '/support': typeof SupportRoute
+  '/issues/$alertId': typeof IssuesAlertIdRoute
   '/sources/$sourceId': typeof SourcesSourceIdRoute
   '/students/$studentId': typeof StudentsStudentIdRoute
   '/touchpoints/$source': typeof TouchpointsSourceRoute
+  '/issues/': typeof IssuesIndexRoute
   '/sources/': typeof SourcesIndexRoute
   '/students/': typeof StudentsIndexRoute
   '/touchpoints/': typeof TouchpointsIndexRoute
@@ -115,14 +143,18 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
+  '/assignment': typeof AssignmentRoute
   '/mentorship': typeof MentorshipRoute
+  '/reports': typeof ReportsRoute
   '/residence': typeof ResidenceRoute
   '/schools': typeof SchoolsRoute
   '/student-life': typeof StudentLifeRoute
   '/support': typeof SupportRoute
+  '/issues/$alertId': typeof IssuesAlertIdRoute
   '/sources/$sourceId': typeof SourcesSourceIdRoute
   '/students/$studentId': typeof StudentsStudentIdRoute
   '/touchpoints/$source': typeof TouchpointsSourceRoute
+  '/issues': typeof IssuesIndexRoute
   '/sources': typeof SourcesIndexRoute
   '/students': typeof StudentsIndexRoute
   '/touchpoints': typeof TouchpointsIndexRoute
@@ -132,14 +164,18 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
+  '/assignment': typeof AssignmentRoute
   '/mentorship': typeof MentorshipRoute
+  '/reports': typeof ReportsRoute
   '/residence': typeof ResidenceRoute
   '/schools': typeof SchoolsRoute
   '/student-life': typeof StudentLifeRoute
   '/support': typeof SupportRoute
+  '/issues/$alertId': typeof IssuesAlertIdRoute
   '/sources/$sourceId': typeof SourcesSourceIdRoute
   '/students/$studentId': typeof StudentsStudentIdRoute
   '/touchpoints/$source': typeof TouchpointsSourceRoute
+  '/issues/': typeof IssuesIndexRoute
   '/sources/': typeof SourcesIndexRoute
   '/students/': typeof StudentsIndexRoute
   '/touchpoints/': typeof TouchpointsIndexRoute
@@ -150,14 +186,18 @@ export interface FileRouteTypes {
     | '/'
     | '/alerts'
     | '/analytics'
+    | '/assignment'
     | '/mentorship'
+    | '/reports'
     | '/residence'
     | '/schools'
     | '/student-life'
     | '/support'
+    | '/issues/$alertId'
     | '/sources/$sourceId'
     | '/students/$studentId'
     | '/touchpoints/$source'
+    | '/issues/'
     | '/sources/'
     | '/students/'
     | '/touchpoints/'
@@ -166,14 +206,18 @@ export interface FileRouteTypes {
     | '/'
     | '/alerts'
     | '/analytics'
+    | '/assignment'
     | '/mentorship'
+    | '/reports'
     | '/residence'
     | '/schools'
     | '/student-life'
     | '/support'
+    | '/issues/$alertId'
     | '/sources/$sourceId'
     | '/students/$studentId'
     | '/touchpoints/$source'
+    | '/issues'
     | '/sources'
     | '/students'
     | '/touchpoints'
@@ -182,14 +226,18 @@ export interface FileRouteTypes {
     | '/'
     | '/alerts'
     | '/analytics'
+    | '/assignment'
     | '/mentorship'
+    | '/reports'
     | '/residence'
     | '/schools'
     | '/student-life'
     | '/support'
+    | '/issues/$alertId'
     | '/sources/$sourceId'
     | '/students/$studentId'
     | '/touchpoints/$source'
+    | '/issues/'
     | '/sources/'
     | '/students/'
     | '/touchpoints/'
@@ -199,14 +247,18 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AlertsRoute: typeof AlertsRoute
   AnalyticsRoute: typeof AnalyticsRoute
+  AssignmentRoute: typeof AssignmentRoute
   MentorshipRoute: typeof MentorshipRoute
+  ReportsRoute: typeof ReportsRoute
   ResidenceRoute: typeof ResidenceRoute
   SchoolsRoute: typeof SchoolsRoute
   StudentLifeRoute: typeof StudentLifeRoute
   SupportRoute: typeof SupportRoute
+  IssuesAlertIdRoute: typeof IssuesAlertIdRoute
   SourcesSourceIdRoute: typeof SourcesSourceIdRoute
   StudentsStudentIdRoute: typeof StudentsStudentIdRoute
   TouchpointsSourceRoute: typeof TouchpointsSourceRoute
+  IssuesIndexRoute: typeof IssuesIndexRoute
   SourcesIndexRoute: typeof SourcesIndexRoute
   StudentsIndexRoute: typeof StudentsIndexRoute
   TouchpointsIndexRoute: typeof TouchpointsIndexRoute
@@ -235,11 +287,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/assignment': {
+      id: '/assignment'
+      path: '/assignment'
+      fullPath: '/assignment'
+      preLoaderRoute: typeof AssignmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mentorship': {
       id: '/mentorship'
       path: '/mentorship'
       fullPath: '/mentorship'
       preLoaderRoute: typeof MentorshipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/residence': {
@@ -268,6 +334,20 @@ declare module '@tanstack/react-router' {
       path: '/support'
       fullPath: '/support'
       preLoaderRoute: typeof SupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/issues/': {
+      id: '/issues/'
+      path: '/issues'
+      fullPath: '/issues/'
+      preLoaderRoute: typeof IssuesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/issues/$alertId': {
+      id: '/issues/$alertId'
+      path: '/issues/$alertId'
+      fullPath: '/issues/$alertId'
+      preLoaderRoute: typeof IssuesAlertIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sources/': {
@@ -319,14 +399,18 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlertsRoute: AlertsRoute,
   AnalyticsRoute: AnalyticsRoute,
+  AssignmentRoute: AssignmentRoute,
   MentorshipRoute: MentorshipRoute,
+  ReportsRoute: ReportsRoute,
   ResidenceRoute: ResidenceRoute,
   SchoolsRoute: SchoolsRoute,
   StudentLifeRoute: StudentLifeRoute,
   SupportRoute: SupportRoute,
+  IssuesAlertIdRoute: IssuesAlertIdRoute,
   SourcesSourceIdRoute: SourcesSourceIdRoute,
   StudentsStudentIdRoute: StudentsStudentIdRoute,
   TouchpointsSourceRoute: TouchpointsSourceRoute,
+  IssuesIndexRoute: IssuesIndexRoute,
   SourcesIndexRoute: SourcesIndexRoute,
   StudentsIndexRoute: StudentsIndexRoute,
   TouchpointsIndexRoute: TouchpointsIndexRoute,

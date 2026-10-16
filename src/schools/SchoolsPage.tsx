@@ -24,8 +24,8 @@ export function SchoolsPage() {
 	return (
 		<>
 			<PageHeader
-				title="Faculty and departmental view"
-				description="Academic and co-curricular analytics by school, for faculty deans and heads of unit."
+				title="Schools"
+				description="How each school is doing, for deans and heads of unit."
 			/>
 			<PageBody className="flex flex-col gap-5">
 				<div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
@@ -67,7 +67,7 @@ export function SchoolsPage() {
 										<Cell label="Students" value={String(school.students)} />
 										<Cell label="At risk" value={String(school.atRisk)} />
 										<Cell
-											label="Open alerts"
+											label="Open issues"
 											value={String(school.openAlerts)}
 										/>
 									</dl>

@@ -4,6 +4,7 @@ import type { MutationCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import type { Severity } from './constants'
 import { classify, resolveIdentity } from './classification'
+import { raiseIssue } from './issues'
 import type { ClassifyContext, FieldMapping, RawAnswer } from './classification'
 
 const incomingResponse = v.object({
@@ -62,7 +63,7 @@ async function upsertIndicator(
   severity: Severity,
   rationale: string,
   detectedAt: number,
-): Promise<void> {
+): Promise<Id<'riskIndicators'>> {
   const existing = await ctx.db
     .query('riskIndicators')
     .withIndex('by_student', (q) => q.eq('studentId', studentId))
@@ -78,9 +79,9 @@ async function upsertIndicator(
       detectedAt,
       active: true,
     })
-    return
+    return current._id
   }
-  await ctx.db.insert('riskIndicators', {
+  return await ctx.db.insert('riskIndicators', {
     studentId,
     type: riskType,
     level: severity,
@@ -163,7 +164,15 @@ async function publishResponses(
     stats.signals += 1
 
     if (classification.risk && classification.severity !== 'low') {
-      await upsertIndicator(ctx, student._id, classification.risk, classification.severity, classification.detail, item.submittedAt)
+      const indicatorId = await upsertIndicator(ctx, student._id, classification.risk, classification.severity, classification.detail, item.submittedAt)
+      await raiseIssue(ctx, {
+        studentId: student._id,
+        indicatorId,
+        type: classification.risk,
+        severity: classification.severity,
+        summary: classification.detail,
+        at: item.submittedAt,
+      })
     }
   }
 

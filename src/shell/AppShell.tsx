@@ -1,7 +1,8 @@
 import {
-	BellRinging,
 	Buildings,
 	ChartLineUp,
+	ClipboardText,
+	FileText,
 	HandHeart,
 	Handshake,
 	House,
@@ -11,27 +12,36 @@ import {
 	PlugsConnected,
 	SquaresFour,
 	Sun,
+	Tray,
 	Users,
 	Waves,
 	X,
 } from "@phosphor-icons/react";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Button, cx } from "@/design-system/ui";
+import { Button, cx, Select } from "@/design-system/ui";
+import { api, convexQuery } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
+import { useViewer } from "@/lib/viewer";
 
-const NAV = [
-	{ to: "/", label: "Executive overview", icon: SquaresFour },
+const MAIN_NAV = [
+	{ to: "/", label: "Home", icon: SquaresFour },
+	{ to: "/issues", label: "Issues", icon: Tray },
+	{ to: "/assignment", label: "Assign work", icon: ClipboardText },
+	{ to: "/reports", label: "Reports", icon: FileText },
+	{ to: "/sources", label: "Forms and sources", icon: PlugsConnected },
+] as const;
+
+const MORE_NAV = [
 	{ to: "/students", label: "Students", icon: Users },
-	{ to: "/alerts", label: "Early alerts", icon: BellRinging },
-	{ to: "/support", label: "Support actions", icon: HandHeart },
-	{ to: "/touchpoints", label: "Touchpoints", icon: Waves },
-	{ to: "/sources", label: "Data sources", icon: PlugsConnected },
 	{ to: "/mentorship", label: "Mentorship", icon: Handshake },
 	{ to: "/residence", label: "Residence life", icon: House },
 	{ to: "/student-life", label: "Student life", icon: Megaphone },
 	{ to: "/schools", label: "Schools", icon: Buildings },
-	{ to: "/analytics", label: "Analytics", icon: ChartLineUp },
+	{ to: "/analytics", label: "Trends", icon: ChartLineUp },
+	{ to: "/touchpoints", label: "Where records come from", icon: Waves },
+	{ to: "/support", label: "Support given", icon: HandHeart },
 ] as const;
 
 function usePathname() {
@@ -144,9 +154,29 @@ function SidebarNav({
 	isActive: (to: string) => boolean;
 	onNavigate?: () => void;
 }) {
+	const { viewer } = useViewer();
+	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
+	const mine = open.filter((issue) =>
+		viewer.layer === "officer"
+			? issue.staffId === viewer._id
+			: issue.layer === viewer.layer,
+	).length;
+
 	return (
 		<nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-3">
-			{NAV.map((item) => (
+			{MAIN_NAV.map((item) => (
+				<NavLink
+					key={item.to}
+					{...item}
+					active={isActive(item.to)}
+					onClick={onNavigate}
+					count={item.to === "/issues" ? mine : undefined}
+				/>
+			))}
+			<p className="px-2.5 pt-5 pb-1.5 text-[10px] font-medium tracking-wide text-faint uppercase">
+				Look closer
+			</p>
+			{MORE_NAV.map((item) => (
 				<NavLink
 					key={item.to}
 					{...item}
@@ -170,6 +200,7 @@ function FooterContent() {
 	const { theme, toggle } = useTheme();
 	return (
 		<>
+			<ViewerPicker />
 			<ThemeToggle theme={theme} toggle={toggle} />
 			<p className="px-2 pt-3 text-[10px] font-medium uppercase tracking-wide text-faint">
 				Pan-Atlantic University
@@ -201,15 +232,38 @@ function Brand({ compact = false }: { compact?: boolean }) {
 	);
 }
 
+function ViewerPicker() {
+	const { viewer, staff, setViewer } = useViewer();
+	return (
+		<div className="mb-2 flex flex-col gap-1 px-2">
+			<span className="text-[10px] font-medium tracking-wide text-faint uppercase">
+				You are
+			</span>
+			<Select
+				value={viewer._id}
+				onChange={setViewer}
+				ariaLabel="Who are you"
+				className="w-full"
+				options={staff.map((member) => ({
+					value: member._id,
+					label: `${member.fullName}, ${member.title}`,
+				}))}
+			/>
+		</div>
+	);
+}
+
 function NavLink({
 	to,
 	label,
 	icon: Icon,
 	active,
 	onClick,
+	count,
 }: {
 	to: string;
 	label: string;
+	count?: number;
 	icon: React.ComponentType<{
 		size?: number;
 		weight?: "regular" | "fill" | "duotone";
@@ -230,6 +284,11 @@ function NavLink({
 		>
 			<Icon size={17} weight={active ? "fill" : "regular"} />
 			{label}
+			{count ? (
+				<span className="numeric ml-auto rounded bg-accent px-1.5 text-[11px] leading-5 text-accent-ink">
+					{count}
+				</span>
+			) : null}
 		</Link>
 	);
 }

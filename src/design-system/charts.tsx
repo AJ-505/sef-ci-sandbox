@@ -139,7 +139,7 @@ export function SignalTrendChart({ data }: { data: TrendPoint[] }) {
 						content={
 							<ChartTooltip
 								labelFormatter={(label) => formatMonth(label)}
-								valueFormatter={(value) => `${value} signals`}
+								valueFormatter={(value) => `${value} records`}
 							/>
 						}
 					/>

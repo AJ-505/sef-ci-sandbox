@@ -163,9 +163,9 @@ export function SourceDetailPage() {
 
 				{lastRun ? (
 					<p className="text-[11px] text-faint">
-						Last run {relativeTime(lastRun.startedAt)} · {lastRun.trigger} ·
-						fetched {lastRun.fetched ?? 0} · inserted {lastRun.inserted} ·
-						skipped {lastRun.skipped} · signals {lastRun.signals}
+						Last update {relativeTime(lastRun.startedAt)} · {lastRun.trigger} ·
+						received {lastRun.fetched ?? 0} · saved {lastRun.inserted} · skipped{" "}
+						{lastRun.skipped} · records {lastRun.signals}
 					</p>
 				) : null}
 
@@ -173,7 +173,7 @@ export function SourceDetailPage() {
 					<MetricCard
 						label="Responses"
 						value={formatCompact(stats.responses)}
-						caption="Ingested raw submissions"
+						caption="Raw answers received"
 					/>
 					<MetricCard
 						label="Matched to students"
@@ -184,7 +184,7 @@ export function SourceDetailPage() {
 					<MetricCard
 						label="Flagged high or critical"
 						value={formatCompact(stats.negative)}
-						caption="Negative signals published"
+						caption="Concerns passed on"
 						tone="danger"
 					/>
 					<MetricCard
@@ -265,10 +265,7 @@ function DomainBreakdown({ stats }: { stats: SourceDetail["stats"] }) {
 		.sort((a, b) => b.count - a.count);
 	return (
 		<Panel>
-			<PanelHeader
-				title="Category breakdown"
-				description="Automatic classification by domain"
-			/>
+			<PanelHeader title="What came up" description="Sorted by area for you" />
 			<PanelBody className="flex flex-col gap-2.5 pt-1">
 				{entries.map(({ domain, count }) => (
 					<div key={domain} className="flex items-center gap-3">
@@ -300,7 +297,7 @@ function SeverityBreakdown({ stats }: { stats: SourceDetail["stats"] }) {
 	return (
 		<Panel>
 			<PanelHeader
-				title="Severity mix"
+				title="How urgent"
 				description="How urgent the responses are"
 			/>
 			<PanelBody className="flex flex-col gap-2.5 pt-1">
@@ -357,8 +354,8 @@ function ConnectionPanel({
 	return (
 		<Panel>
 			<PanelHeader
-				title="Connection and field mapping"
-				description="What the pipeline reads, and how each question is interpreted"
+				title="Connection and question mapping"
+				description="Which questions we read, and what each answer means"
 			/>
 			<PanelBody className="grid grid-cols-1 gap-4 pt-1 md:grid-cols-2">
 				<div className="flex flex-col gap-1.5">
@@ -467,8 +464,8 @@ function ReviewQueue({ responses }: { responses: RecentResponse[] }) {
 	return (
 		<Panel>
 			<PanelHeader
-				title="Review queue"
-				description="Unmatched or low confidence responses. Link them to a student to publish a signal."
+				title="Waiting for a person"
+				description="Responses we could not place. Link each one to a student to record it."
 			/>
 			<PanelBody className="flex flex-col gap-3 pt-1">
 				{responses.map((response) => (
@@ -568,8 +565,8 @@ function ResponsesTable({ responses }: { responses: RecentResponse[] }) {
 	return (
 		<Panel>
 			<PanelHeader
-				title="Ingested responses"
-				description="Newest first, with the category the classifier assigned"
+				title="Responses received"
+				description="Newest first, with the area we gave each one"
 			/>
 			<div className="overflow-x-auto">
 				<table className="w-full min-w-[900px] border-collapse text-sm">

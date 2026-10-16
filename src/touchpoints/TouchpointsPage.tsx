@@ -23,28 +23,28 @@ export function TouchpointsPage() {
 	return (
 		<>
 			<PageHeader
-				title="Student touchpoints"
-				description="Every interaction creates data. Twelve sources feed the experience warehouse automatically."
+				title="Where records come from"
+				description="Every form, visit, email and staff note lands here. Twelve places feed these records."
 			/>
 			<PageBody className="flex flex-col gap-5">
 				<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 					<MetricCard
-						label="Touchpoints"
+						label="Sources"
 						value={`${activeCount} / ${stats.length}`}
 						caption="Active in the last 30 days"
 					/>
 					<MetricCard
-						label="Signals captured"
+						label="Records collected"
 						value={formatCompact(totalSignals)}
 						caption="Across all sources"
 					/>
 					<MetricCard
 						label="Last 30 days"
 						value={formatCompact(overview.signalsLast30Days)}
-						caption="Fresh signals"
+						caption="New this month"
 					/>
 					<MetricCard
-						label="Domains"
+						label="Areas"
 						value="7"
 						caption="Academic to co-curricular"
 					/>
@@ -100,7 +100,7 @@ export function TouchpointsPage() {
 														{formatCompact(row.count)}
 													</p>
 													<p className="text-[11px] text-muted">
-														signals captured
+														records collected
 													</p>
 												</div>
 												<div className="text-right">
@@ -120,7 +120,7 @@ export function TouchpointsPage() {
 												/>
 											</div>
 											<p className="mt-2 text-[11px] text-muted">
-												Last signal {relativeTime(row.lastAt)}
+												Last record {relativeTime(row.lastAt)}
 											</p>
 										</PanelBody>
 									</Panel>

@@ -66,7 +66,7 @@ export function StudentProfilePage() {
 				<PageBody>
 					<EmptyState
 						title="This record is unavailable"
-						description="It may have been removed from the warehouse."
+						description="It may have been removed."
 					/>
 				</PageBody>
 			</>
@@ -131,10 +131,7 @@ export function StudentProfilePage() {
 									value={student.onFinancialAid ? "Enrolled" : "None"}
 								/>
 								<Stat label="Enrolled" value={formatDate(student.enrolledAt)} />
-								<Stat
-									label="Touchpoints"
-									value={`${touchpoints.length} of 12`}
-								/>
+								<Stat label="Sources" value={`${touchpoints.length} of 12`} />
 							</dl>
 						</PanelBody>
 					</Panel>
@@ -142,7 +139,7 @@ export function StudentProfilePage() {
 					<Panel>
 						<PanelHeader
 							title="Engagement mix"
-							description={`${totalSignals} signals on record`}
+							description={`${totalSignals} records on file`}
 						/>
 						<PanelBody className="flex flex-col gap-2.5">
 							{(Object.keys(domainCounts) as SignalDomain[])
@@ -176,12 +173,12 @@ export function StudentProfilePage() {
 				<div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
 					<Panel className="xl:col-span-2">
 						<PanelHeader
-							title="Experience timeline"
-							description="Every captured interaction, newest first"
+							title="What we recorded"
+							description="Everything recorded, newest first"
 						/>
 						<PanelBody className="pt-1">
 							{signals.length === 0 ? (
-								<EmptyState title="No signals yet" />
+								<EmptyState title="Nothing recorded yet" />
 							) : (
 								<ol className="relative ml-2 border-l border-border">
 									{signals.slice(0, 24).map((signal) => {
@@ -237,13 +234,13 @@ export function StudentProfilePage() {
 					<div className="flex flex-col gap-5">
 						<Panel>
 							<PanelHeader
-								title="Risk indicators"
-								description="Active signals driving the alert engine"
+								title="Warnings on record"
+								description="What is raising a concern now"
 							/>
 							<PanelBody className="flex flex-col gap-3 pt-1">
 								{activeIndicators.length === 0 ? (
 									<EmptyState
-										title="No active indicators"
+										title="Nothing raising a concern"
 										description="This student is within every threshold."
 									/>
 								) : (
@@ -283,14 +280,14 @@ export function StudentProfilePage() {
 
 						<Panel>
 							<PanelHeader
-								title="Interventions"
-								description={`${alerts.length} alerts · ${actions.length} actions`}
+								title="Support actions"
+								description={`${alerts.length} issues · ${actions.length} support actions`}
 							/>
 							<PanelBody className="pt-1">
 								{actions.length === 0 ? (
 									<EmptyState
-										title="No interventions recorded"
-										description="Alerts route here when support is triggered."
+										title="No support actions recorded"
+										description="Support actions appear here when an issue is raised."
 									/>
 								) : (
 									<ul className="flex flex-col gap-2.5">

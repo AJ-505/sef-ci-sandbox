@@ -1,363 +1,312 @@
-import { SEVERITIES } from "@convex/constants";
-import { ArrowRight } from "@phosphor-icons/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useConvexAction } from "@convex-dev/react-query";
+import { ArrowClockwise, ArrowRight, Sparkle } from "@phosphor-icons/react";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-	DomainLegend,
-	RiskDistributionChart,
-	RiskMixDonut,
-	SignalTrendChart,
-	SupportPipelineChart,
-} from "@/design-system/charts";
+import { DomainLegend, SignalTrendChart } from "@/design-system/charts";
 import { MetricCard } from "@/design-system/metrics";
 import {
-	Avatar,
 	Button,
-	cx,
 	EmptyState,
 	Panel,
 	PanelBody,
 	PanelHeader,
-	RiskBadge,
 } from "@/design-system/ui";
 import {
-	formatCompact,
-	formatDate,
-	formatDecimal,
-	formatPercent,
-} from "@/lib/format";
+	DESK_LABELS,
+	type Issue,
+	IssueLine,
+	isLate,
+	minuteNow,
+} from "@/issues/parts";
+import { errorText } from "@/lib/errors";
+import { formatNumber } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
+import { firstName, type Staff, useViewer } from "@/lib/viewer";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
+const WEEK = 7 * 86_400_000;
+const LIST_SIZE = 6;
+
+function isMine(issue: Issue, viewer: Staff) {
+	return viewer.layer === "officer"
+		? issue.staffId === viewer._id
+		: issue.layer === viewer.layer;
+}
+
 export function OverviewPage() {
-	const { data: overview } = useSuspenseQuery(
-		convexQuery(api.analytics.overview, {}),
+	const { viewer } = useViewer();
+	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
+	const { data: solved } = useSuspenseQuery(
+		convexQuery(api.issues.recentlyResolved, {}),
 	);
-	const { data: trend } = useSuspenseQuery(
-		convexQuery(api.analytics.signalTrend, { months: 12 }),
-	);
-	const { data: riskMix } = useSuspenseQuery(
-		convexQuery(api.analytics.riskDistribution, {}),
-	);
-	const { data: pipeline } = useSuspenseQuery(
-		convexQuery(api.analytics.supportPipeline, {}),
-	);
-	const { data: topRisk } = useSuspenseQuery(
-		convexQuery(api.analytics.topRiskStudents, { limit: 8 }),
-	);
-	const { data: alerts } = useSuspenseQuery(
-		convexQuery(api.analytics.alertFeed, { limit: 8 }),
-	);
+	const now = minuteNow();
 
-	const riskCounts = {
-		low: riskMix.reduce((sum, row) => sum + row.low, 0),
-		medium: riskMix.reduce((sum, row) => sum + row.medium, 0),
-		high: riskMix.reduce((sum, row) => sum + row.high, 0),
-		critical: riskMix.reduce((sum, row) => sum + row.critical, 0),
-	};
-
-	const openAlerts = alerts.filter((alert) => alert.status !== "resolved");
-	const pipelineRows = pipeline
-		.filter((row) => row.total > 0)
-		.map((row) => ({ ...row, label: row.unit.replace("_", " ") }));
+	const mine = open.filter((issue) => isMine(issue, viewer));
+	const late = open.filter((issue) => isLate(issue, now));
+	const withVc = open.filter((issue) => issue.layer === "vc");
+	const solvedThisWeek = solved.filter(
+		(issue) => issue.resolvedAt && issue.resolvedAt > now - WEEK,
+	);
 
 	return (
 		<>
 			<PageHeader
-				title="Executive overview"
-				description="Live institutional insight across engagement, wellbeing, academic support and outcomes."
+				title={`Welcome, ${firstName(viewer.fullName)}`}
+				description={`${viewer.title}. Here is what needs attention today.`}
 				actions={
-					<>
-						<Button variant="outline" size="md">
-							Export brief
+					<Link to="/issues" search={{ view: "mine" }}>
+						<Button variant="primary" size="md">
+							Open my issues
+							<ArrowRight size={15} weight="bold" />
 						</Button>
-						<Link to="/alerts">
-							<Button variant="primary" size="md">
-								Review alerts
-								<ArrowRight size={15} weight="bold" />
-							</Button>
-						</Link>
-					</>
+					</Link>
 				}
 			/>
-
 			<PageBody className="flex flex-col gap-5">
-				<div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-					<MetricCard
-						label="Students tracked"
-						value={formatCompact(overview.totalStudents)}
-						caption="Single digital record"
+				<DailyBrief />
+
+				<div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+					<Tile
+						view="mine"
+						label={
+							viewer.layer === "officer" ? "Waiting for you" : "At your office"
+						}
+						value={mine.length}
+						caption="Open issues you hold"
+						tone="accent"
 					/>
-					<MetricCard
-						label="At risk"
-						value={formatCompact(overview.atRiskStudents)}
-						tone="danger"
-						caption={`${overview.criticalStudents} critical`}
+					<Tile
+						view="late"
+						label="Late"
+						value={late.length}
+						caption="Past the date they were due"
+						tone={late.length > 0 ? "danger" : "default"}
 					/>
-					<MetricCard
-						label="Open alerts"
-						value={formatCompact(overview.openAlerts)}
-						tone="warn"
-						caption={`${overview.criticalAlerts} critical`}
+					<Tile
+						view="vc"
+						label="Waiting for a top decision"
+						value={withVc.length}
+						caption="With the Vice-Chancellor's office"
+						tone={withVc.length > 0 ? "warn" : "default"}
 					/>
-					<MetricCard
-						label="Wellbeing index"
-						value={String(overview.wellbeingIndex)}
-						unit="/ 100"
-						caption="Cohort pulse baseline"
-					/>
-					<MetricCard
-						label="Average GPA"
-						value={formatDecimal(overview.averageGpa)}
-						unit="/ 5.00"
-						caption="Weighted across cohorts"
-					/>
-					<MetricCard
-						label="Interventions closed"
-						value={formatPercent(overview.resolutionRate)}
-						caption={`${overview.completedActions} of ${overview.totalActions} resolved`}
+					<Tile
+						view="solved"
+						label="Solved this week"
+						value={solvedThisWeek.length}
+						caption="Closed in the last 7 days"
 					/>
 				</div>
 
 				<div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
 					<Panel className="xl:col-span-2">
 						<PanelHeader
-							title="Experience signals captured"
-							description={`${formatCompact(overview.signalsLast30Days)} signals in the last 30 days, grouped by domain`}
+							title={
+								viewer.layer === "officer" ? "Your list" : "At your office"
+							}
+							description="Most serious first. Open one to act on it."
+							action={
+								<Link
+									to="/issues"
+									search={{ view: "mine" }}
+									className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+								>
+									See all {mine.length}
+									<ArrowRight size={13} weight="bold" />
+								</Link>
+							}
 						/>
 						<PanelBody>
-							<SignalTrendChart data={trend} />
-							<div className="mt-3 border-t border-border pt-3">
-								<DomainLegend />
-							</div>
-						</PanelBody>
-					</Panel>
-
-					<Panel>
-						<PanelHeader
-							title="Risk mix"
-							description="Students by highest active indicator"
-						/>
-						<PanelBody>
-							<RiskMixDonut counts={riskCounts} />
-							<div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
-								{SEVERITIES.map((level) => (
-									<div key={level} className="flex items-center gap-2 text-xs">
-										<span
-											className="size-2 rounded-full"
-											style={{ background: `var(--risk-${level})` }}
-										/>
-										<span className="capitalize text-muted">{level}</span>
-										<span className="numeric ml-auto font-medium text-ink">
-											{riskCounts[level]}
-										</span>
-									</div>
-								))}
-							</div>
-						</PanelBody>
-					</Panel>
-				</div>
-
-				<div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-					<Panel>
-						<PanelHeader
-							title="Risk indicators by type"
-							description="Active indicators, stacked by severity"
-						/>
-						<PanelBody>
-							<RiskDistributionChart data={riskMix} />
-						</PanelBody>
-					</Panel>
-
-					<Panel>
-						<PanelHeader
-							title="Support pipeline"
-							description="Interventions by unit and status"
-						/>
-						<PanelBody>
-							{pipelineRows.length ? (
-								<SupportPipelineChart data={pipelineRows} />
+							{mine.length === 0 ? (
+								<EmptyState
+									title="All clear"
+									description="Nothing is waiting for you right now."
+								/>
 							) : (
-								<EmptyState title="No support actions yet" />
+								<ul className="flex flex-col">
+									{mine.slice(0, LIST_SIZE).map((issue) => (
+										<li key={issue._id}>
+											<IssueLine issue={issue} now={now} />
+										</li>
+									))}
+								</ul>
 							)}
 						</PanelBody>
 					</Panel>
+					<WhereIssuesAre open={open} />
 				</div>
 
-				<Panel>
-					<PanelHeader
-						title="Hub operations"
-						description="Live workload across the student affairs hubs"
-					/>
-					<PanelBody className="pt-1">
-						<ul className="divide-y divide-border">
-							<HubRow
-								to="/residence"
-								label="Open housing issues"
-								detail={`${overview.criticalHousingIssues} critical`}
-								value={overview.openHousingIssues}
-								tone="danger"
-							/>
-							<HubRow
-								to="/mentorship"
-								label="Mentor requests waiting"
-								detail="Awaiting matching"
-								value={overview.pendingMentorRequests}
-								tone="warn"
-							/>
-							<HubRow
-								to="/student-life"
-								label="Elections in progress"
-								detail="Council cycle"
-								value={overview.liveElections}
-							/>
-							<HubRow
-								to="/student-life"
-								label="Upcoming events"
-								detail="Campus calendar"
-								value={overview.upcomingEvents}
-							/>
-						</ul>
-					</PanelBody>
-				</Panel>
-
-				<div className="grid grid-cols-1 gap-5 xl:grid-cols-5">
-					<Panel className="xl:col-span-3">
-						<PanelHeader
-							title="Needs attention now"
-							description="Open alerts assigned to support units"
-							action={
-								<Link
-									to="/alerts"
-									className="text-xs font-medium text-accent hover:underline"
-								>
-									View all
-								</Link>
-							}
-						/>
-						<PanelBody className="pt-1">
-							<ul className="divide-y divide-border">
-								{openAlerts.slice(0, 6).map((alert) => (
-									<li key={alert._id}>
-										<Link
-											to="/students/$studentId"
-											params={{ studentId: alert.studentId }}
-											className="flex items-center gap-3 py-2.5 transition-colors hover:bg-panel-muted"
-										>
-											<Avatar name={alert.studentName} size={32} />
-											<div className="min-w-0 flex-1">
-												<p className="truncate text-sm font-medium text-ink">
-													{alert.studentName}
-												</p>
-												<p className="truncate text-xs text-muted">
-													{alert.summary}
-												</p>
-											</div>
-											<span className="hidden text-xs text-muted sm:block">
-												{formatDate(alert.createdAt)}
-											</span>
-											<RiskBadge level={alert.severity} />
-										</Link>
-									</li>
-								))}
-							</ul>
-							{openAlerts.length === 0 ? (
-								<EmptyState
-									title="No open alerts"
-									description="Every active indicator is being handled."
-								/>
-							) : null}
-						</PanelBody>
-					</Panel>
-
-					<Panel className="xl:col-span-2">
-						<PanelHeader
-							title="Highest risk students"
-							description="Ranked by indicator score"
-							action={
-								<Link
-									to="/students"
-									search={{}}
-									className="text-xs font-medium text-accent hover:underline"
-								>
-									Directory
-								</Link>
-							}
-						/>
-						<PanelBody className="pt-1">
-							<ul className="divide-y divide-border">
-								{topRisk.slice(0, 6).map((student) => (
-									<li key={student._id}>
-										<Link
-											to="/students/$studentId"
-											params={{ studentId: student._id }}
-											className="flex items-center gap-3 py-2.5 transition-colors hover:bg-panel-muted"
-										>
-											<div className="min-w-0 flex-1">
-												<p className="truncate text-sm font-medium text-ink">
-													{student.fullName}
-												</p>
-												<p className="truncate text-xs text-muted">
-													{student.school} · {student.indicatorCount} indicators
-												</p>
-											</div>
-											<span
-												className={cx(
-													"numeric text-sm font-semibold",
-													`text-risk-${student.riskLevel}`,
-												)}
-											>
-												{student.riskScore}
-											</span>
-										</Link>
-									</li>
-								))}
-							</ul>
-						</PanelBody>
-					</Panel>
-				</div>
+				<RaisedLately />
 			</PageBody>
 		</>
 	);
 }
 
-function HubRow({
-	to,
+function Tile({
+	view,
 	label,
-	detail,
 	value,
+	caption,
 	tone,
 }: {
-	to: "/residence" | "/mentorship" | "/student-life";
+	view: "mine" | "late" | "vc" | "solved";
 	label: string;
-	detail: string;
 	value: number;
-	tone?: "danger" | "warn";
+	caption: string;
+	tone?: "default" | "accent" | "warn" | "danger";
 }) {
 	return (
-		<li>
-			<Link
-				to={to}
-				className="flex items-center gap-3 py-2.5 transition-colors hover:bg-panel-muted"
-			>
-				<div className="min-w-0 flex-1">
-					<p className="truncate text-sm font-medium text-ink">{label}</p>
-					<p className="truncate text-xs text-muted">{detail}</p>
-				</div>
-				<span
-					className={cx(
-						"numeric text-sm font-semibold",
-						tone === "danger"
-							? "text-risk-critical"
-							: tone === "warn"
-								? "text-risk-medium"
-								: "text-ink",
-					)}
+		<Link
+			to="/issues"
+			search={{ view }}
+			className="rounded-panel transition-transform hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-accent"
+		>
+			<MetricCard
+				label={label}
+				value={formatNumber(value)}
+				caption={caption}
+				tone={tone}
+			/>
+		</Link>
+	);
+}
+
+function DailyBrief() {
+	const write = useConvexAction(api.ai.digest);
+	const brief = useQuery({
+		queryKey: ["daily-brief"],
+		queryFn: () => write({}),
+		staleTime: Number.POSITIVE_INFINITY,
+		retry: false,
+	});
+
+	return (
+		<Panel className="border-accent/30 bg-accent-soft/40">
+			<PanelHeader
+				title="Today's brief"
+				description="Written for you from today's numbers. Check the details before you act."
+				action={
+					<Button
+						variant="ghost"
+						onClick={() => brief.refetch()}
+						disabled={brief.isFetching}
+						aria-label="Write the brief again"
+					>
+						<ArrowClockwise size={14} />
+						{brief.isFetching ? "Writing" : "Write again"}
+					</Button>
+				}
+			/>
+			<PanelBody>
+				{brief.isFetching ? (
+					<div className="flex flex-col gap-2" aria-live="polite">
+						<div className="h-3 w-full animate-pulse rounded bg-panel-muted" />
+						<div className="h-3 w-11/12 animate-pulse rounded bg-panel-muted" />
+						<div className="h-3 w-3/4 animate-pulse rounded bg-panel-muted" />
+					</div>
+				) : brief.error ? (
+					<p className="text-sm text-risk-critical">{errorText(brief.error)}</p>
+				) : (
+					<p className="flex max-w-4xl gap-2 text-[15px] leading-relaxed text-ink">
+						<Sparkle
+							size={16}
+							weight="fill"
+							className="mt-1 shrink-0 text-accent"
+						/>
+						{brief.data?.text}
+					</p>
+				)}
+			</PanelBody>
+		</Panel>
+	);
+}
+
+function WhereIssuesAre({ open }: { open: Array<Issue> }) {
+	const desks = (["vc", "director", "officer"] as const).map((layer) => {
+		const here = open.filter((issue) => issue.layer === layer);
+		return {
+			layer,
+			count: here.length,
+			unnamed: here.filter((issue) => !issue.staffId).length,
+		};
+	});
+	const most = Math.max(1, ...desks.map((desk) => desk.count));
+
+	return (
+		<Panel>
+			<PanelHeader
+				title="Where issues are now"
+				description="Issues move up when an office cannot solve them."
+			/>
+			<PanelBody>
+				<ul className="flex flex-col gap-4">
+					{desks.map((desk) => (
+						<li key={desk.layer}>
+							<Link
+								to="/issues"
+								search={{ view: desk.layer }}
+								className="group block"
+							>
+								<div className="flex items-baseline justify-between gap-2">
+									<span className="text-sm text-ink group-hover:text-accent">
+										{DESK_LABELS[desk.layer]}
+									</span>
+									<span className="numeric text-lg font-semibold text-ink">
+										{desk.count}
+									</span>
+								</div>
+								<div className="mt-1 h-2 rounded-full bg-panel-muted">
+									<div
+										className="h-2 rounded-full bg-accent"
+										style={{ width: `${(desk.count / most) * 100}%` }}
+									/>
+								</div>
+								{desk.layer === "director" && desk.unnamed > 0 ? (
+									<p className="mt-1 text-xs text-muted">
+										{desk.unnamed} with nobody named yet
+									</p>
+								) : null}
+							</Link>
+						</li>
+					))}
+				</ul>
+				<Link
+					to="/assignment"
+					className="mt-5 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
 				>
-					{value}
-				</span>
-				<ArrowRight size={14} className="text-faint" />
-			</Link>
-		</li>
+					Assign waiting issues
+					<ArrowRight size={13} weight="bold" />
+				</Link>
+			</PanelBody>
+		</Panel>
+	);
+}
+
+function RaisedLately() {
+	const { data: trend } = useSuspenseQuery(
+		convexQuery(api.analytics.signalTrend, { months: 6 }),
+	);
+
+	return (
+		<Panel>
+			<PanelHeader
+				title="What students raised lately"
+				description="Everything recorded from forms, visits, emails and staff notes, by area, over six months."
+				action={
+					<Link
+						to="/analytics"
+						className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+					>
+						See trends
+						<ArrowRight size={13} weight="bold" />
+					</Link>
+				}
+			/>
+			<PanelBody>
+				<SignalTrendChart data={trend} />
+				<div className="mt-3 border-t border-border pt-3">
+					<DomainLegend />
+				</div>
+			</PanelBody>
+		</Panel>
 	);
 }

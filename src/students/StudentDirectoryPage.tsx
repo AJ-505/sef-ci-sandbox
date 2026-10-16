@@ -74,7 +74,7 @@ export function StudentDirectoryPage() {
 		<>
 			<PageHeader
 				title="Student directory"
-				description={`${summary.low + summary.medium + summary.high + summary.critical} records across every touchpoint.`}
+				description={`${summary.low + summary.medium + summary.high + summary.critical} records from every source.`}
 			/>
 			<PageBody className="flex flex-col gap-4">
 				<div className="flex flex-wrap items-center gap-2">
@@ -156,13 +156,15 @@ export function StudentDirectoryPage() {
 							</thead>
 							<tbody>
 								{isPending
-									? Array.from({ length: 8 }).map((_, index) => (
-											<tr key={index} className="border-b border-border">
-												<td colSpan={6} className="px-4 py-3">
-													<Skeleton className="h-5 w-full" />
-												</td>
-											</tr>
-										))
+									? Array.from({ length: 8 }, (_, row) => `row-${row}`).map(
+											(row) => (
+												<tr key={row} className="border-b border-border">
+													<td colSpan={6} className="px-4 py-3">
+														<Skeleton className="h-5 w-full" />
+													</td>
+												</tr>
+											),
+										)
 									: students?.map((student) => (
 											<tr
 												key={student._id}

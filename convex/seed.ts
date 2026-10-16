@@ -6,6 +6,8 @@ import {
   actionStatus,
   alertStatus,
   COUNCIL_POSITIONS,
+  DUE_DAYS,
+  UNIT_FOR_RISK,
   HOUSING_ISSUE_TYPES,
   PAU_PROGRAMMES,
   riskType,
@@ -112,22 +114,37 @@ const SIGNAL_TEMPLATES: SignalTemplate[] = [
   { source: 'feedback_surveys', domain: 'engagement', title: 'Wellbeing pulse below baseline', detail: 'Self-reported wellbeing score fell below the cohort baseline.', weight: 4, polarity: 'negative' },
 ]
 
-const RISK_RATIONALE: Record<RiskType, string> = {
-  attendance: 'Sustained drop in lecture attendance across multiple courses.',
-  academic: 'Continuous assessment results trending below the passing band.',
-  wellbeing: 'Wellbeing indicators and counselling signals show elevated concern.',
-  financial: 'Financial aid and work-study signals indicate hardship.',
-  residence: 'Residence incidents and hall disengagement recorded.',
-  engagement: 'Co-curricular and campus participation has fallen away.',
-}
-
-const UNIT_FOR_RISK: Record<RiskType, Unit> = {
-  attendance: 'academic_support',
-  academic: 'academic_support',
-  wellbeing: 'guidance_counselling',
-  financial: 'student_affairs',
-  residence: 'residence_life',
-  engagement: 'mentoring',
+const RISK_RATIONALE: Record<RiskType, string[]> = {
+  attendance: [
+    'Missing lectures in several courses.',
+    'Has stopped coming to most classes this month.',
+    'Attendance dropped sharply in the last few weeks.',
+  ],
+  academic: [
+    'Test and assignment scores are below the pass mark.',
+    'Failing two or more courses this semester.',
+    'Grades have fallen a lot since last semester.',
+  ],
+  wellbeing: [
+    'Seems stressed and low, and asked to see a counsellor.',
+    'Showed signs of distress at a recent check-in.',
+    'Raised a worry about their health.',
+  ],
+  financial: [
+    'Struggling to pay school fees or living costs.',
+    'Asked for help with school fees.',
+    'Lost a source of income and may have to leave school.',
+  ],
+  residence: [
+    'Reported repeated problems in the hostel.',
+    'In conflict with a roommate.',
+    'Hostel room needs urgent repair.',
+  ],
+  engagement: [
+    'Has stopped taking part in clubs and campus life.',
+    'Rarely seen at campus activities this semester.',
+    'Left student groups and stopped going to events.',
+  ],
 }
 
 const ACTION_TITLE: Record<Unit, string> = {
@@ -364,7 +381,7 @@ function buildStudent(rand: () => number, index: number, now: number): Generated
     type,
     level: severityFor(profile.level, rand() < 0.35 ? -1 : 0),
     score: Math.round(55 + rand() * 45),
-    rationale: RISK_RATIONALE[type],
+    rationale: RISK_RATIONALE[type][Math.floor(rand() * RISK_RATIONALE[type].length)],
     detectedAt: now - Math.floor(rand() * 40 * DAY),
     active: true,
   }))
@@ -409,6 +426,7 @@ export const clear = internalMutation({
       'mentorRequests',
       'mentorAssignments',
       'mentors',
+      'issueEvents',
       'supportActions',
       'alerts',
       'riskIndicators',
@@ -418,6 +436,7 @@ export const clear = internalMutation({
       'classificationRules',
       'dataSources',
       'students',
+      'staff',
     ] as const
     for (const table of tables) {
       const rows = await ctx.db.query(table).collect()
@@ -532,12 +551,14 @@ export const generateChunk = internalMutation({
           assignedUnit: unit,
           summary: indicator.rationale,
           createdAt: indicator.detectedAt,
+          layer: 'director',
+          dueAt: indicator.detectedAt + DUE_DAYS[indicator.level] * DAY,
         })
 
         if (status !== 'assigned') continue
 
         const resolved = rand() < 0.4
-        const closedAt = indicator.detectedAt + Math.floor(rand() * 12 * DAY)
+        const closedAt = Math.min(indicator.detectedAt + Math.floor(rand() * 12 * DAY), now)
         const actionState: ActionState = resolved ? 'completed' : 'active'
         await ctx.db.insert('supportActions', {
           studentId,
@@ -663,6 +684,7 @@ export const seed = action({
       })
     }
     await ctx.runMutation(internal.seed.seedCandidates, { seed: baseSeed })
+    await ctx.runMutation(internal.seedDesks.run, {})
     await ctx.runAction(api.seedSources.seedSources, {})
     return { students: total }
   },
