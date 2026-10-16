@@ -50,6 +50,10 @@ export const supportUnit = v.union(
 
 export const alertStatus = v.union(v.literal('open'), v.literal('assigned'), v.literal('in_progress'), v.literal('resolved'))
 
+export const staffLayer = v.union(v.literal('vc'), v.literal('director'), v.literal('officer'))
+
+export const escalationLayer = v.union(v.literal(0), v.literal(1), v.literal(2))
+
 export const actionStatus = v.union(v.literal('pending'), v.literal('active'), v.literal('completed'), v.literal('declined'))
 
 export const studentStatus = v.union(v.literal('active'), v.literal('at_risk'), v.literal('on_leave'), v.literal('graduated'))
@@ -153,6 +157,8 @@ export type RiskType = Infer<typeof riskType>
 export type Severity = Infer<typeof severity>
 export type SupportUnit = Infer<typeof supportUnit>
 export type AlertStatus = Infer<typeof alertStatus>
+export type StaffLayer = Infer<typeof staffLayer>
+export type EscalationLayer = Infer<typeof escalationLayer>
 export type ActionStatus = Infer<typeof actionStatus>
 export type StudentStatus = Infer<typeof studentStatus>
 export type Residence = Infer<typeof residenceType>
@@ -178,6 +184,13 @@ export const RISK_TYPES = riskType.members.map((member) => member.value) as Risk
 export const SEVERITIES = severity.members.map((member) => member.value) as Severity[]
 export const SUPPORT_UNITS = supportUnit.members.map((member) => member.value) as SupportUnit[]
 export const ALERT_STATUSES = alertStatus.members.map((member) => member.value) as AlertStatus[]
+export const STAFF_LAYERS = staffLayer.members.map((member) => member.value) as StaffLayer[]
+export const ESCALATION_LAYERS = escalationLayer.members.map((member) => member.value) as EscalationLayer[]
+export const STAFF_LAYER_ESCALATION: Record<StaffLayer, EscalationLayer> = {
+  officer: 0,
+  director: 1,
+  vc: 2,
+}
 export const ACTION_STATUSES = actionStatus.members.map((member) => member.value) as ActionStatus[]
 export const STUDENT_STATUSES = studentStatus.members.map((member) => member.value) as StudentStatus[]
 export const GENDERS = gender.members.map((member) => member.value) as Gender[]
@@ -315,6 +328,18 @@ export const ALERT_STATUS_LABELS: Record<AlertStatus, string> = {
   assigned: 'Assigned',
   in_progress: 'In progress',
   resolved: 'Resolved',
+}
+
+export const STAFF_LAYER_LABELS: Record<StaffLayer, string> = {
+  vc: "Vice-Chancellor's office",
+  director: "Director's office",
+  officer: 'Officer',
+}
+
+export const ESCALATION_LAYER_LABELS: Record<EscalationLayer, string> = {
+  0: 'Officer work',
+  1: "Director's office",
+  2: 'Top administration',
 }
 
 export const ACTION_STATUS_LABELS: Record<ActionStatus, string> = {

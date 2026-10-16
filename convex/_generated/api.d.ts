@@ -8,12 +8,14 @@
  * @module
  */
 
+import type * as ai from "../ai.js";
 import type * as analytics from "../analytics.js";
 import type * as classification from "../classification.js";
 import type * as constants from "../constants.js";
 import type * as dataSources from "../dataSources.js";
 import type * as demoForms from "../demoForms.js";
 import type * as forms from "../forms.js";
+import type * as hierarchy from "../hierarchy.js";
 import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as mentorship from "../mentorship.js";
@@ -29,12 +31,14 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  ai: typeof ai;
   analytics: typeof analytics;
   classification: typeof classification;
   constants: typeof constants;
   dataSources: typeof dataSources;
   demoForms: typeof demoForms;
   forms: typeof forms;
+  hierarchy: typeof hierarchy;
   http: typeof http;
   ingest: typeof ingest;
   mentorship: typeof mentorship;

@@ -21,6 +21,7 @@ import {
   signalDomain,
   sourceProvider,
   sourceStatus,
+  staffLayer,
   studentStatus,
   supportUnit,
   touchpointKey,
@@ -82,6 +83,19 @@ export default defineSchema({
     .index('by_type', ['type'])
     .index('by_active', ['active']),
 
+  staff: defineTable({
+    fullName: v.string(),
+    email: v.string(),
+    title: v.string(),
+    layer: staffLayer,
+    office: v.string(),
+    active: v.boolean(),
+    avatarSeed: v.string(),
+  })
+    .index('by_layer', ['layer'])
+    .index('by_email', ['email'])
+    .index('by_active', ['active']),
+
   alerts: defineTable({
     studentId: v.id('students'),
     indicatorId: v.id('riskIndicators'),
@@ -92,11 +106,19 @@ export default defineSchema({
     summary: v.string(),
     createdAt: v.number(),
     resolvedAt: v.optional(v.number()),
+    assignedStaffId: v.optional(v.id('staff')),
+    escalationLayer: v.optional(v.number()),
+    escalateNote: v.optional(v.string()),
+    escalatedAt: v.optional(v.number()),
+    dueAt: v.optional(v.number()),
   })
     .index('by_student', ['studentId'])
     .index('by_status', ['status'])
     .index('by_unit', ['assignedUnit'])
-    .index('by_created_at', ['createdAt']),
+    .index('by_created_at', ['createdAt'])
+    .index('by_assigned_staff', ['assignedStaffId'])
+    .index('by_escalation_layer', ['escalationLayer'])
+    .index('by_due_at', ['dueAt']),
 
   supportActions: defineTable({
     studentId: v.id('students'),
