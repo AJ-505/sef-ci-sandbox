@@ -60,6 +60,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 	const [menuOpen, setMenuOpen] = useState(false);
 
 	useEffect(() => {
+		document.documentElement.dataset.ready = "true";
+	}, []);
+
+	useEffect(() => {
 		if (!menuOpen) return;
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape") setMenuOpen(false);

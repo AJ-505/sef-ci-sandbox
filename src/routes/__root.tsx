@@ -46,6 +46,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				<script src="/theme.js" />
 			</head>
 			<body>
+				<div id="boot" />
 				<ConvexProvider client={convexQueryClient.convexClient}>
 					<ThemeProvider>
 						<ViewerProvider>
