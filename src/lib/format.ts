@@ -1,3 +1,20 @@
+const LAGOS = "Africa/Lagos";
+
+const MONTH_NAMES = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+];
+
 const compact = new Intl.NumberFormat("en", {
 	notation: "compact",
 	maximumFractionDigits: 1,
@@ -26,6 +43,7 @@ export function formatDate(timestamp: number): string {
 		day: "2-digit",
 		month: "short",
 		year: "numeric",
+		timeZone: LAGOS,
 	});
 }
 
@@ -33,13 +51,13 @@ export function formatShortDate(timestamp: number): string {
 	return new Date(timestamp).toLocaleDateString("en-GB", {
 		day: "2-digit",
 		month: "short",
+		timeZone: LAGOS,
 	});
 }
 
 export function formatMonth(month: string): string {
-	const [year, monthIndex] = month.split("-");
-	const date = new Date(Number(year), Number(monthIndex) - 1, 1);
-	return date.toLocaleDateString("en-GB", { month: "short" });
+	const index = Number(month.split("-")[1]);
+	return MONTH_NAMES[index - 1] ?? month;
 }
 
 export function relativeTime(timestamp: number): string {
