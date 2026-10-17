@@ -14,6 +14,7 @@ import {
 import { errorText } from "@/lib/errors";
 import { formatDate, formatNumber } from "@/lib/format";
 import { api } from "@/lib/queries";
+import { officeMonthStart } from "@/lib/time";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const DAY = 86_400_000;
@@ -27,16 +28,12 @@ const PERIODS: Array<{ value: Period; label: string }> = [
 	{ value: "quarter", label: "Last 3 months" },
 ];
 
-function rangeOf(period: Period, now: Date) {
-	const end = now.getTime();
-	const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-	if (period === "week") return { from: end - 7 * DAY, to: end };
-	if (period === "month") return { from: monthStart, to: end };
-	if (period === "quarter") return { from: end - 91 * DAY, to: end };
-	return {
-		from: new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(),
-		to: monthStart - 1,
-	};
+function rangeOf(period: Period, now: number) {
+	if (period === "week") return { from: now - 7 * DAY, to: now };
+	if (period === "quarter") return { from: now - 91 * DAY, to: now };
+	const start = officeMonthStart(now);
+	if (period === "month") return { from: start, to: now };
+	return { from: officeMonthStart(now, 1), to: start - 1 };
 }
 
 export function ReportsPage() {
@@ -45,7 +42,7 @@ export function ReportsPage() {
 	const draft = useMutation({
 		mutationFn: useConvexAction(api.ai.draftReport),
 	});
-	const range = rangeOf(period, new Date());
+	const range = rangeOf(period, Date.now());
 
 	return (
 		<>

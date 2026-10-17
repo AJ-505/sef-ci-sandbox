@@ -1,4 +1,4 @@
-const LAGOS = "Africa/Lagos";
+import { OFFICE_ZONE } from "@/lib/time";
 
 const MONTH_NAMES = [
 	"Jan",
@@ -43,7 +43,7 @@ export function formatDate(timestamp: number): string {
 		day: "2-digit",
 		month: "short",
 		year: "numeric",
-		timeZone: LAGOS,
+		timeZone: OFFICE_ZONE,
 	});
 }
 
@@ -51,7 +51,7 @@ export function formatShortDate(timestamp: number): string {
 	return new Date(timestamp).toLocaleDateString("en-GB", {
 		day: "2-digit",
 		month: "short",
-		timeZone: LAGOS,
+		timeZone: OFFICE_ZONE,
 	});
 }
 
