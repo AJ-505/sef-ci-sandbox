@@ -1,6 +1,5 @@
-import { useConvexAction } from "@convex-dev/react-query";
-import { ArrowClockwise, ArrowRight, Sparkle } from "@phosphor-icons/react";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { ArrowRight } from "@phosphor-icons/react";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { DomainLegend, SignalTrendChart } from "@/design-system/charts";
 import { MetricCard } from "@/design-system/metrics";
@@ -18,7 +17,6 @@ import {
 	isLate,
 	minuteNow,
 } from "@/issues/parts";
-import { errorText } from "@/lib/errors";
 import { formatNumber } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { firstName, type Staff, useViewer } from "@/lib/viewer";
@@ -63,8 +61,6 @@ export function OverviewPage() {
 				}
 			/>
 			<PageBody className="flex flex-col gap-5">
-				<DailyBrief />
-
 				<div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
 					<Tile
 						view="mine"
@@ -167,56 +163,6 @@ function Tile({
 				tone={tone}
 			/>
 		</Link>
-	);
-}
-
-function DailyBrief() {
-	const write = useConvexAction(api.ai.digest);
-	const brief = useQuery({
-		queryKey: ["daily-brief"],
-		queryFn: () => write({}),
-		staleTime: Number.POSITIVE_INFINITY,
-		retry: false,
-	});
-
-	return (
-		<Panel className="border-accent/30 bg-accent-soft/40">
-			<PanelHeader
-				title="Today's brief"
-				description="Written for you from today's numbers. Check the details before you act."
-				action={
-					<Button
-						variant="ghost"
-						onClick={() => brief.refetch()}
-						disabled={brief.isFetching}
-						aria-label="Write the brief again"
-					>
-						<ArrowClockwise size={14} />
-						{brief.isFetching ? "Writing" : "Write again"}
-					</Button>
-				}
-			/>
-			<PanelBody>
-				{brief.isFetching ? (
-					<div className="flex flex-col gap-2" aria-live="polite">
-						<div className="h-3 w-full animate-pulse rounded bg-panel-muted" />
-						<div className="h-3 w-11/12 animate-pulse rounded bg-panel-muted" />
-						<div className="h-3 w-3/4 animate-pulse rounded bg-panel-muted" />
-					</div>
-				) : brief.error ? (
-					<p className="text-sm text-risk-critical">{errorText(brief.error)}</p>
-				) : (
-					<p className="flex max-w-4xl gap-2 text-[15px] leading-relaxed text-ink">
-						<Sparkle
-							size={16}
-							weight="fill"
-							className="mt-1 shrink-0 text-accent"
-						/>
-						{brief.data?.text}
-					</p>
-				)}
-			</PanelBody>
-		</Panel>
 	);
 }
 

@@ -5,8 +5,8 @@ import {
 	TOUCHPOINT_LABELS,
 	UNIT_LABELS,
 } from "@convex/constants";
-import { useConvexAction, useConvexMutation } from "@convex-dev/react-query";
-import { ArrowLeft, Sparkle } from "@phosphor-icons/react";
+import { useConvexMutation } from "@convex-dev/react-query";
+import { ArrowLeft } from "@phosphor-icons/react";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
@@ -101,7 +101,6 @@ export function IssueDetailPage() {
 
 				<div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
 					<div className="flex flex-col gap-5 xl:col-span-2">
-						<AiSummary alertId={issue._id} />
 						<History history={data.history} />
 						<Trail trail={data.trail} />
 					</div>
@@ -127,56 +126,6 @@ function Fact({
 			<span className="text-xs text-muted">{label}</span>
 			{children}
 		</span>
-	);
-}
-
-function AiSummary({ alertId }: { alertId: Id<"alerts"> }) {
-	const summary = useMutation({
-		mutationFn: useConvexAction(api.ai.summarizeIssue),
-	});
-
-	return (
-		<Panel>
-			<PanelHeader
-				title="Quick summary"
-				description="A short read of this issue and a suggested next step, written for you."
-				action={
-					<Button
-						variant={summary.data ? "ghost" : "primary"}
-						onClick={() => summary.mutate({ alertId })}
-						disabled={summary.isPending}
-					>
-						<Sparkle size={14} weight="fill" />
-						{summary.isPending
-							? "Writing"
-							: summary.data
-								? "Write again"
-								: "Summarise"}
-					</Button>
-				}
-			/>
-			<PanelBody>
-				{summary.isPending ? (
-					<div className="flex flex-col gap-2" aria-live="polite">
-						<div className="h-3 w-full animate-pulse rounded bg-panel-muted" />
-						<div className="h-3 w-11/12 animate-pulse rounded bg-panel-muted" />
-						<div className="h-3 w-2/3 animate-pulse rounded bg-panel-muted" />
-					</div>
-				) : summary.error ? (
-					<p className="text-sm text-risk-critical">
-						{errorText(summary.error)}
-					</p>
-				) : summary.data ? (
-					<p className="text-sm leading-relaxed text-ink">
-						{summary.data.text}
-					</p>
-				) : (
-					<p className="text-sm text-muted">
-						Press Summarise to read this issue in three sentences.
-					</p>
-				)}
-			</PanelBody>
-		</Panel>
 	);
 }
 

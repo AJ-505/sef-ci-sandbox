@@ -8,7 +8,6 @@
  * @module
  */
 
-import type * as ai from "../ai.js";
 import type * as analytics from "../analytics.js";
 import type * as classification from "../classification.js";
 import type * as constants from "../constants.js";
@@ -19,6 +18,7 @@ import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as issues from "../issues.js";
 import type * as mentorship from "../mentorship.js";
+import type * as reports from "../reports.js";
 import type * as residence from "../residence.js";
 import type * as seed from "../seed.js";
 import type * as seedDesks from "../seedDesks.js";
@@ -32,7 +32,6 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  ai: typeof ai;
   analytics: typeof analytics;
   classification: typeof classification;
   constants: typeof constants;
@@ -43,6 +42,7 @@ declare const fullApi: ApiFromModules<{
   ingest: typeof ingest;
   issues: typeof issues;
   mentorship: typeof mentorship;
+  reports: typeof reports;
   residence: typeof residence;
   seed: typeof seed;
   seedDesks: typeof seedDesks;

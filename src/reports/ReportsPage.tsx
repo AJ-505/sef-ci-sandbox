@@ -1,19 +1,10 @@
-import { useConvexAction } from "@convex-dev/react-query";
-import { Printer, Sparkle } from "@phosphor-icons/react";
-import { useMutation } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { Printer } from "@phosphor-icons/react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
-import {
-	Button,
-	cx,
-	Panel,
-	PanelBody,
-	PanelHeader,
-	Select,
-} from "@/design-system/ui";
-import { errorText } from "@/lib/errors";
+import { Button, Panel, PanelBody, Select } from "@/design-system/ui";
 import { formatDate, formatNumber } from "@/lib/format";
-import { api } from "@/lib/queries";
+import { api, convexQuery } from "@/lib/queries";
 import { officeMonthStart } from "@/lib/time";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
@@ -38,17 +29,17 @@ function rangeOf(period: Period, now: number) {
 
 export function ReportsPage() {
 	const [period, setPeriod] = useState<Period>("month");
-	const [text, setText] = useState("");
-	const draft = useMutation({
-		mutationFn: useConvexAction(api.ai.draftReport),
+	const range = useMemo(() => rangeOf(period, Date.now()), [period]);
+	const { data } = useQuery({
+		...convexQuery(api.reports.periodSummary, range),
+		placeholderData: keepPreviousData,
 	});
-	const range = rangeOf(period, Date.now());
 
 	return (
 		<>
 			<PageHeader
 				title="Reports"
-				description="Make a short report for university management. Pick a period, let the helper write a first draft from the real numbers, then edit and print."
+				description="A plain summary of a period for university management. Pick a period, then print it or save it as a PDF."
 			/>
 			<PageBody className="flex flex-col gap-5">
 				<Panel>
@@ -64,66 +55,76 @@ export function ReportsPage() {
 						<span className="text-xs text-muted">
 							{formatDate(range.from)} to {formatDate(range.to)}
 						</span>
-						<div className="ml-auto flex gap-2">
-							{text ? (
-								<Button
-									variant="outline"
-									size="md"
-									onClick={() => window.print()}
-								>
-									<Printer size={15} />
-									Print or save as PDF
-								</Button>
-							) : null}
+						<div className="ml-auto">
 							<Button
-								variant="primary"
+								variant="outline"
 								size="md"
-								disabled={draft.isPending}
-								onClick={() =>
-									draft.mutate(range, {
-										onSuccess: (result) => setText(result.markdown),
-									})
-								}
+								onClick={() => window.print()}
+								disabled={!data}
 							>
-								<Sparkle size={15} weight="fill" />
-								{draft.isPending
-									? "Writing the draft"
-									: text
-										? "Write a new draft"
-										: "Write the draft"}
+								<Printer size={15} />
+								Print or save as PDF
 							</Button>
 						</div>
 					</PanelBody>
 				</Panel>
 
-				{draft.error ? (
-					<p className="text-sm text-risk-critical">{errorText(draft.error)}</p>
-				) : null}
+				{data ? (
+					<Panel className="print-area">
+						<PanelBody className="pt-6">
+							<p className="text-xs text-muted">
+								Student Affairs, Pan-Atlantic University
+							</p>
+							<h2 className="mt-1 text-lg font-semibold text-ink">
+								Student experience report, {formatDate(range.from)} to{" "}
+								{formatDate(range.to)}
+							</h2>
 
-				{draft.data ? (
-					<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-						<MetricCard
-							label="Issues raised"
-							value={formatNumber(draft.data.facts.raised)}
-						/>
-						<MetricCard
-							label="Issues solved"
-							value={formatNumber(draft.data.facts.solved)}
-							tone="accent"
-						/>
-						<MetricCard
-							label="Open today"
-							value={formatNumber(draft.data.facts.openNow)}
-						/>
-						<MetricCard
-							label="Need a top decision"
-							value={formatNumber(draft.data.facts.withVc)}
-							tone={draft.data.facts.withVc > 0 ? "warn" : "default"}
-						/>
-					</div>
-				) : null}
+							<div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+								<MetricCard
+									label="Issues raised"
+									value={formatNumber(data.raised)}
+								/>
+								<MetricCard
+									label="Issues solved"
+									value={formatNumber(data.solved)}
+									tone="accent"
+								/>
+								<MetricCard
+									label="Open today"
+									value={formatNumber(data.openNow)}
+								/>
+								<MetricCard
+									label="Need a top decision"
+									value={formatNumber(data.withVc)}
+									tone={data.withVc > 0 ? "warn" : "default"}
+								/>
+							</div>
 
-				{draft.isPending && !text ? (
+							<p className="mt-5 max-w-3xl text-sm leading-relaxed text-ink-soft">
+								We recorded {formatNumber(data.noticed)} things about students
+								in this period. Of the issues raised,{" "}
+								{formatNumber(data.bySeverity.critical)} were critical,{" "}
+								{formatNumber(data.bySeverity.high)} high,{" "}
+								{formatNumber(data.bySeverity.medium)} medium and{" "}
+								{formatNumber(data.bySeverity.low)} low.
+							</p>
+
+							<div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+								<Ranked
+									title="What came up most"
+									rows={data.topAreas}
+									empty="Nothing was recorded in this period."
+								/>
+								<Ranked
+									title="Offices that received the most issues"
+									rows={data.topUnits}
+									empty="No issues were raised in this period."
+								/>
+							</div>
+						</PanelBody>
+					</Panel>
+				) : (
 					<Panel>
 						<PanelBody className="flex flex-col gap-2 pt-5">
 							{[100, 92, 96, 70, 88, 60].map((width) => (
@@ -135,130 +136,41 @@ export function ReportsPage() {
 							))}
 						</PanelBody>
 					</Panel>
-				) : null}
-
-				{text ? (
-					<div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-						<Panel>
-							<PanelHeader
-								title="Edit"
-								description="Change anything. The preview updates as you type."
-							/>
-							<PanelBody>
-								<textarea
-									value={text}
-									onChange={(event) => setText(event.target.value)}
-									aria-label="Report text"
-									className="h-[520px] w-full resize-y rounded-md border border-border bg-panel px-3 py-2 font-mono text-xs leading-relaxed text-ink focus:border-accent focus:outline-none"
-								/>
-							</PanelBody>
-						</Panel>
-						<Panel className="print-area">
-							<PanelBody className="pt-6">
-								<p className="text-xs text-muted">
-									Student Affairs, Pan-Atlantic University
-								</p>
-								<h2 className="mt-1 text-lg font-semibold text-ink">
-									Student experience report, {formatDate(range.from)} to{" "}
-									{formatDate(range.to)}
-								</h2>
-								<Markdown text={text} />
-							</PanelBody>
-						</Panel>
-					</div>
-				) : null}
+				)}
 			</PageBody>
 		</>
 	);
 }
 
-function Inline({ text }: { text: string }) {
-	let at = 0;
-	const parts = text.split(/(\*\*[^*]+\*\*)/g).map((part) => {
-		const piece = { part, at };
-		at += part.length;
-		return piece;
-	});
+function Ranked({
+	title,
+	rows,
+	empty,
+}: {
+	title: string;
+	rows: Array<{ name: string; count: number }>;
+	empty: string;
+}) {
 	return (
-		<>
-			{parts.map(({ part, at }) =>
-				part.startsWith("**") && part.endsWith("**") ? (
-					<strong key={at} className="font-semibold text-ink">
-						{part.slice(2, -2)}
-					</strong>
-				) : (
-					<Fragment key={at}>{part}</Fragment>
-				),
-			)}
-		</>
-	);
-}
-
-type Block = { id: number } & (
-	| { kind: "heading"; text: string; level: number }
-	| { kind: "list"; items: Array<{ id: number; text: string }> }
-	| { kind: "paragraph"; text: string }
-);
-
-function parse(text: string) {
-	const blocks: Array<Block> = [];
-	for (const [id, raw] of text.split("\n").entries()) {
-		const line = raw.trim();
-		const last = blocks.at(-1);
-		const heading = /^(#{1,4})\s+(.*)$/.exec(line);
-		const bullet = /^[-*]\s+(.*)$/.exec(line);
-		if (!line) blocks.push({ id, kind: "paragraph", text: "" });
-		else if (heading)
-			blocks.push({
-				id,
-				kind: "heading",
-				text: heading[2],
-				level: heading[1].length,
-			});
-		else if (bullet && last?.kind === "list")
-			last.items.push({ id, text: bullet[1] });
-		else if (bullet)
-			blocks.push({ id, kind: "list", items: [{ id, text: bullet[1] }] });
-		else if (last?.kind === "paragraph" && last.text)
-			last.text = `${last.text} ${line}`;
-		else blocks.push({ id, kind: "paragraph", text: line });
-	}
-	return blocks.filter((block) => block.kind !== "paragraph" || block.text);
-}
-
-function Markdown({ text }: { text: string }) {
-	return (
-		<div className="mt-4 flex flex-col gap-3 text-sm leading-relaxed text-ink-soft">
-			{parse(text).map((block) => {
-				const key = block.id;
-				if (block.kind === "heading")
-					return (
-						<h3
-							key={key}
-							className={cx(
-								"font-semibold text-ink",
-								block.level === 1 ? "text-base" : "mt-2 text-sm",
-							)}
+		<div>
+			<h3 className="text-sm font-semibold text-ink">{title}</h3>
+			{rows.length === 0 ? (
+				<p className="mt-2 text-sm text-muted">{empty}</p>
+			) : (
+				<ul className="mt-2 flex flex-col gap-1.5">
+					{rows.map((row) => (
+						<li
+							key={row.name}
+							className="flex items-baseline justify-between gap-3 text-sm"
 						>
-							<Inline text={block.text} />
-						</h3>
-					);
-				if (block.kind === "list")
-					return (
-						<ul key={key} className="ml-4 list-disc space-y-1">
-							{block.items.map((item) => (
-								<li key={item.id}>
-									<Inline text={item.text} />
-								</li>
-							))}
-						</ul>
-					);
-				return (
-					<p key={key}>
-						<Inline text={block.text} />
-					</p>
-				);
-			})}
+							<span className="text-ink-soft">{row.name}</span>
+							<span className="numeric font-semibold text-ink">
+								{row.count}
+							</span>
+						</li>
+					))}
+				</ul>
+			)}
 		</div>
 	);
 }
