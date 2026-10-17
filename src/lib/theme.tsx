@@ -1,53 +1,37 @@
-import {
-	createContext,
-	useCallback,
-	useContext,
-	useEffect,
-	useState,
-} from "react";
+import { createContext, useCallback, useContext } from "react";
 
 type Theme = "light" | "dark";
 const STORAGE_KEY = "sef-theme";
 
 interface ThemeValue {
-	theme: Theme;
 	toggle: () => void;
 }
 
-const ThemeContext = createContext<ThemeValue>({
-	theme: "light",
-	toggle: () => {},
-});
+const ThemeContext = createContext<ThemeValue>({ toggle: () => {} });
 
-function readInitial(): Theme {
-	if (typeof document === "undefined") return "light";
-	const stored = document.documentElement.dataset.theme;
-	return stored === "dark" ? "dark" : "light";
+function current(): Theme {
+	return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+function apply(theme: Theme) {
+	const root = document.documentElement;
+	root.classList.toggle("dark", theme === "dark");
+	root.dataset.theme = theme;
+	try {
+		localStorage.setItem(STORAGE_KEY, theme);
+	} catch {
+		// storage unavailable; the theme still applies for this session
+	}
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-	const [theme, setTheme] = useState<Theme>(readInitial);
-
-	useEffect(() => {
-		const root = document.documentElement;
-		root.classList.toggle("dark", theme === "dark");
-		root.dataset.theme = theme;
-		try {
-			localStorage.setItem(STORAGE_KEY, theme);
-		} catch {
-			// storage unavailable; theme still applies for this session
-		}
-	}, [theme]);
-
 	const toggle = useCallback(
-		() => setTheme((current) => (current === "dark" ? "light" : "dark")),
+		() => apply(current() === "dark" ? "light" : "dark"),
 		[],
 	);
 
 	return (
-		<ThemeContext.Provider value={{ theme, toggle }}>
-			{children}
-		</ThemeContext.Provider>
+		<ThemeContext.Provider value={{ toggle }}>{children}</ThemeContext.Provider>
 	);
 }
 

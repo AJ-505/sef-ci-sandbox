@@ -55,7 +55,6 @@ function useIsActive() {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-	const { theme, toggle } = useTheme();
 	const isActive = useIsActive();
 	const [menuOpen, setMenuOpen] = useState(false);
 
@@ -99,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 								</Button>
 								<Brand compact />
 							</div>
-							<ThemeToggle theme={theme} toggle={toggle} iconOnly />
+							<ThemeToggle iconOnly />
 						</div>
 					</header>
 					<main className="min-w-0 flex-1">{children}</main>
@@ -201,11 +200,10 @@ function SidebarFooter() {
 }
 
 function FooterContent() {
-	const { theme, toggle } = useTheme();
 	return (
 		<>
 			<ViewerPicker />
-			<ThemeToggle theme={theme} toggle={toggle} />
+			<ThemeToggle />
 			<p className="px-2 pt-3 text-[10px] font-medium uppercase tracking-wide text-faint">
 				Pan-Atlantic University
 			</p>
@@ -297,16 +295,14 @@ function NavLink({
 	);
 }
 
-function ThemeToggle({
-	theme,
-	toggle,
-	iconOnly = false,
-}: {
-	theme: string;
-	toggle: () => void;
-	iconOnly?: boolean;
-}) {
-	const isDark = theme === "dark";
+function ThemeToggle({ iconOnly = false }: { iconOnly?: boolean }) {
+	const { toggle } = useTheme();
+	const icon = (
+		<>
+			<Moon size={16} className="dark:hidden" />
+			<Sun size={16} className="hidden dark:block" />
+		</>
+	);
 	if (iconOnly) {
 		return (
 			<Button
@@ -315,7 +311,7 @@ function ThemeToggle({
 				aria-label="Toggle colour theme"
 				className="size-8 p-0"
 			>
-				{isDark ? <Sun size={16} /> : <Moon size={16} />}
+				{icon}
 			</Button>
 		);
 	}
@@ -326,8 +322,9 @@ function ThemeToggle({
 			className="w-full justify-start"
 			aria-label="Toggle colour theme"
 		>
-			{isDark ? <Sun size={16} /> : <Moon size={16} />}
-			{isDark ? "Light mode" : "Dark mode"}
+			{icon}
+			<span className="dark:hidden">Dark mode</span>
+			<span className="hidden dark:inline">Light mode</span>
 		</Button>
 	);
 }
