@@ -101,7 +101,15 @@ http.route({
     const responderEmail = typeof record.responderEmail === 'string' ? record.responderEmail : typeof record.email === 'string' ? record.email : undefined
     const responderName = typeof record.responderName === 'string' ? record.responderName : typeof record.name === 'string' ? record.name : undefined
 
-    const secretInfo = await ctx.runQuery(internal.ingest.sourceSecret, { sourceId: sourceId as Id<'dataSources'> })
+    // A source id that is malformed, or that belongs to another table, fails
+    // the validator rather than coming back empty. Either way the caller asked
+    // about a source that does not exist, so that is a 404, not a fault.
+    let secretInfo: { webhookSecret: string | null } | null = null
+    try {
+      secretInfo = await ctx.runQuery(internal.ingest.sourceSecret, { sourceId: sourceId as Id<'dataSources'> })
+    } catch {
+      return json({ error: 'Data source not found' }, 404)
+    }
     if (!secretInfo) return json({ error: 'Data source not found' }, 404)
     if (secretInfo.webhookSecret) {
       if (!key) return json({ error: 'Missing x-webhook-secret header' }, 401)
