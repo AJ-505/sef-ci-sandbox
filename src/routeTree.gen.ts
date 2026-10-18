@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as AssignmentRouteImport } from './routes/assignment'
+import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LogRouteImport } from './routes/log'
 import { Route as MentorshipRouteImport } from './routes/mentorship'
 import { Route as ReportsRouteImport } from './routes/reports'
@@ -47,6 +48,11 @@ const AnalyticsRoute = AnalyticsRouteImport.update({
 const AssignmentRoute = AssignmentRouteImport.update({
   id: '/assignment',
   path: '/assignment',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InboxRoute = InboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LogRoute = LogRouteImport.update({
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
   '/assignment': typeof AssignmentRoute
+  '/inbox': typeof InboxRoute
   '/log': typeof LogRoute
   '/mentorship': typeof MentorshipRoute
   '/reports': typeof ReportsRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByTo {
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
   '/assignment': typeof AssignmentRoute
+  '/inbox': typeof InboxRoute
   '/log': typeof LogRoute
   '/mentorship': typeof MentorshipRoute
   '/reports': typeof ReportsRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
   '/assignment': typeof AssignmentRoute
+  '/inbox': typeof InboxRoute
   '/log': typeof LogRoute
   '/mentorship': typeof MentorshipRoute
   '/reports': typeof ReportsRoute
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/analytics'
     | '/assignment'
+    | '/inbox'
     | '/log'
     | '/mentorship'
     | '/reports'
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/analytics'
     | '/assignment'
+    | '/inbox'
     | '/log'
     | '/mentorship'
     | '/reports'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/analytics'
     | '/assignment'
+    | '/inbox'
     | '/log'
     | '/mentorship'
     | '/reports'
@@ -260,6 +272,7 @@ export interface RootRouteChildren {
   AlertsRoute: typeof AlertsRoute
   AnalyticsRoute: typeof AnalyticsRoute
   AssignmentRoute: typeof AssignmentRoute
+  InboxRoute: typeof InboxRoute
   LogRoute: typeof LogRoute
   MentorshipRoute: typeof MentorshipRoute
   ReportsRoute: typeof ReportsRoute
@@ -305,6 +318,13 @@ declare module '@tanstack/react-router' {
       path: '/assignment'
       fullPath: '/assignment'
       preLoaderRoute: typeof AssignmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inbox': {
+      id: '/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof InboxRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/log': {
@@ -420,6 +440,7 @@ const rootRouteChildren: RootRouteChildren = {
   AlertsRoute: AlertsRoute,
   AnalyticsRoute: AnalyticsRoute,
   AssignmentRoute: AssignmentRoute,
+  InboxRoute: InboxRoute,
   LogRoute: LogRoute,
   MentorshipRoute: MentorshipRoute,
   ReportsRoute: ReportsRoute,

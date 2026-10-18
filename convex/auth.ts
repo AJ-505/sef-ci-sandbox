@@ -2,7 +2,7 @@ import { ConvexError } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 import { RESTRICTED_CATEGORIES, NO_NOTE_CATEGORIES, STAFF_LAYER_RANK } from './constants'
-import type { LogCategory, StaffLayer, SupportUnit } from './constants'
+import type { LogCategory, NotificationKind, StaffLayer, SupportUnit } from './constants'
 
 export type Actor = Doc<'staff'>
 
@@ -96,11 +96,25 @@ export async function audit(
 export async function notify(
 	ctx: MutationCtx,
 	staffId: Id<'staff'>,
-	message: { kind: 'concern_resolved' | 'concern_decided' | 'concern_returned' | 'watch_list' | 'source_synced'; title: string; body: string; alertId?: Id<'alerts'> },
+	message: { kind: NotificationKind; title: string; body: string; alertId?: Id<'alerts'> },
 ) {
 	await ctx.db.insert('notifications', { staffId, createdAt: Date.now(), ...message })
 }
 
 export function newExpiry() {
 	return Date.now() + SESSION_DAYS * DAY
+}
+
+export async function notifyOffice(
+	ctx: MutationCtx,
+	layer: StaffLayer,
+	message: { kind: NotificationKind; title: string; body: string; alertId?: Id<'alerts'> },
+) {
+	const office = await ctx.db
+		.query('staff')
+		.withIndex('by_layer', (q) => q.eq('layer', layer))
+		.take(50)
+	for (const member of office) {
+		if (member.active) await notify(ctx, member._id, message)
+	}
 }

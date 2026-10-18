@@ -26,6 +26,7 @@ const STAFF: Array<{ fullName: string; title: string; layer: StaffLayer; unit?: 
   { fullName: 'Mrs. Halima Bello', title: 'Mentorship Coordinator', layer: 'officer', unit: 'mentoring' },
   { fullName: 'Mr. Yemi Alade', title: 'Student Affairs Officer', layer: 'officer', unit: 'student_affairs' },
   { fullName: 'Ms. Zainab Musa', title: 'Student Affairs Officer', layer: 'officer', unit: 'student_affairs' },
+  { fullName: 'Mr. Ibrahim Salami', title: 'Finance Officer', layer: 'officer', unit: 'finance' },
 ]
 
 function emailFor(fullName: string) {

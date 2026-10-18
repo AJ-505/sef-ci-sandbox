@@ -331,6 +331,15 @@ export const assign = mutation({
 
     await ctx.db.patch(alertId, { layer: target.layer, assignedStaffId: staffId, status: 'assigned', dueAt: freshDue(alert) })
     await record(ctx, { alertId, kind: 'assigned', actorId: actor._id, staffId, layer: target.layer, note: note?.trim() ?? '' })
+    if (alert.raisedByStaffId && alert.raisedByStaffId !== staffId) {
+      const student = await ctx.db.get(alert.studentId)
+      await notify(ctx, alert.raisedByStaffId, {
+        kind: 'concern_picked_up',
+        alertId,
+        title: `Your concern about ${student?.fullName ?? 'a student'} was handed to ${target.fullName}`,
+        body: note?.trim() ?? '',
+      })
+    }
     return null
   },
 })

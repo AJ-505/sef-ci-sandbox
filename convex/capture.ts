@@ -15,7 +15,7 @@ import {
 } from './constants'
 import { LOG_CATEGORIES, RESTRICTED_CATEGORIES } from './constants'
 import type { LogCategory, Severity } from './constants'
-import { mayReadRestricted, keepNote, requireActor, visibilityFor, audit } from './auth'
+import { mayReadRestricted, keepNote, notifyOffice, requireActor, visibilityFor, audit } from './auth'
 import { upsertIndicator } from './indicators'
 import { raiseIssue } from './issues'
 
@@ -267,6 +267,14 @@ export const raiseConcern = mutation({
       studentId,
       detail: `Raised a ${level} concern about ${student.fullName} for ${unit}.`,
     })
+    if (concern.opened && concern.alertId) {
+      await notifyOffice(ctx, 'director', {
+        kind: 'concern_received',
+        alertId: concern.alertId,
+        title: `${actor.fullName} raised a ${level} concern about ${student.fullName}`,
+        body: trimmed,
+      })
+    }
     return { alertId: concern.alertId, opened: concern.opened }
   },
 })

@@ -17,6 +17,7 @@ import type * as dataSources from "../dataSources.js";
 import type * as demoForms from "../demoForms.js";
 import type * as forms from "../forms.js";
 import type * as http from "../http.js";
+import type * as inbox from "../inbox.js";
 import type * as indicators from "../indicators.js";
 import type * as ingest from "../ingest.js";
 import type * as issues from "../issues.js";
@@ -45,6 +46,7 @@ declare const fullApi: ApiFromModules<{
   demoForms: typeof demoForms;
   forms: typeof forms;
   http: typeof http;
+  inbox: typeof inbox;
   indicators: typeof indicators;
   ingest: typeof ingest;
   issues: typeof issues;

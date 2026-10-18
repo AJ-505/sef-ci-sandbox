@@ -1,4 +1,5 @@
 import {
+	Bell,
 	Buildings,
 	ChartLineUp,
 	ClipboardText,
@@ -30,6 +31,7 @@ import { useTheme } from "@/lib/theme";
 const MAIN_NAV = [
 	{ to: "/", label: "Home", icon: SquaresFour },
 	{ to: "/log", label: "Record", icon: NotePencil },
+	{ to: "/inbox", label: "What came back", icon: Bell },
 	{ to: "/issues", label: "Issues", icon: Tray },
 	{ to: "/assignment", label: "Assign work", icon: ClipboardText },
 	{ to: "/reports", label: "Reports", icon: FileText },
@@ -160,13 +162,21 @@ function SidebarNav({
 	isActive: (to: string) => boolean;
 	onNavigate?: () => void;
 }) {
-	const { actor } = useActor();
+	const { actor, token } = useActor();
 	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
+	const { data: unread } = useSuspenseQuery(
+		convexQuery(api.inbox.unreadCount, { token }),
+	);
 	const mine = open.filter((issue) =>
 		actor.layer === "officer"
 			? issue.staffId === actor._id
 			: issue.layer === actor.layer,
 	).length;
+
+	const counts: Record<string, number | undefined> = {
+		"/issues": mine,
+		"/inbox": unread || undefined,
+	};
 
 	return (
 		<nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-3">
@@ -176,7 +186,7 @@ function SidebarNav({
 					{...item}
 					active={isActive(item.to)}
 					onClick={onNavigate}
-					count={item.to === "/issues" ? mine : undefined}
+					count={counts[item.to]}
 				/>
 			))}
 			<p className="px-2.5 pt-5 pb-1.5 text-[10px] font-medium tracking-wide text-faint uppercase">

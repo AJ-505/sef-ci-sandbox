@@ -203,12 +203,15 @@ export function Avatar({
 export function EmptyState({
 	title,
 	description,
+	icon,
 }: {
 	title: string;
 	description?: string;
+	icon?: React.ReactNode;
 }) {
 	return (
 		<div className="flex flex-col items-center justify-center gap-1 rounded-panel border border-dashed border-border px-6 py-12 text-center">
+			{icon ? <span className="mb-1 text-faint">{icon}</span> : null}
 			<p className="text-sm font-medium text-ink-soft">{title}</p>
 			{description ? (
 				<p className="max-w-sm text-xs text-muted">{description}</p>

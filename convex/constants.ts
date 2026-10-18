@@ -181,6 +181,8 @@ export const logCategory = v.union(
 export const logVisibility = v.union(v.literal('team'), v.literal('restricted'))
 
 export const notificationKind = v.union(
+  v.literal('concern_received'),
+  v.literal('concern_picked_up'),
   v.literal('concern_resolved'),
   v.literal('concern_decided'),
   v.literal('concern_returned'),
