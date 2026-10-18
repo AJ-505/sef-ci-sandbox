@@ -1,6 +1,7 @@
 import { v } from 'convex/values'
 import { query } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
+import { redactDetail } from './auth'
 import { supportUnit, touchpointKey, RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUPPORT_UNITS, TOUCHPOINT_KEYS } from './constants'
 
 const DAY = 86_400_000
@@ -421,9 +422,14 @@ export const studentProfile = query({
       domainCounts[signal.domain] = (domainCounts[signal.domain] ?? 0) + 1
     }
 
+    const visibleSignals = signals.map((signal) => {
+      const kept = redactDetail(signal.detail, signal.visibility)
+      return { ...signal, detail: kept.detail, redacted: kept.redacted }
+    })
+
     return {
       student,
-      signals,
+      signals: visibleSignals,
       indicators,
       alerts,
       actions,
@@ -471,11 +477,16 @@ export const touchpointDetail = query({
     for (const signal of recent) counts[signal.severity] += 1
     return {
       source,
-      recent: recent.map((signal) => ({
-        ...signal,
-        studentName: students.get(signal.studentId)?.fullName ?? 'Unknown',
-        studentNumber: students.get(signal.studentId)?.studentNumber ?? '',
-      })),
+      recent: recent.map((signal) => {
+        const kept = redactDetail(signal.detail, signal.visibility)
+        return {
+          ...signal,
+          detail: kept.detail,
+          redacted: kept.redacted,
+          studentName: students.get(signal.studentId)?.fullName ?? 'Unknown',
+          studentNumber: students.get(signal.studentId)?.studentNumber ?? '',
+        }
+      }),
       counts,
     }
   },

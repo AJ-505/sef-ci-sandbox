@@ -68,6 +68,7 @@ export default defineSchema({
     dataSourceId: v.optional(v.id('dataSources')),
     visibility: v.optional(logVisibility),
     recordedBy: v.optional(v.id('staff')),
+    logId: v.optional(v.id('logs')),
   })
     .index('by_student', ['studentId'])
     .index('by_source', ['source'])
@@ -460,6 +461,7 @@ export default defineSchema({
   })
     .index('by_at', ['at'])
     .index('by_actor_and_at', ['actorId', 'at'])
+    .index('by_action_at', ['action', 'at'])
     .index('by_student', ['studentId']),
 
   importBatches: defineTable({

@@ -1,4 +1,4 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
@@ -15,7 +15,7 @@ import {
 } from './constants'
 import { LOG_CATEGORIES, RESTRICTED_CATEGORIES } from './constants'
 import type { LogCategory, Severity } from './constants'
-import { mayReadRestricted, keepNote, notifyOffice, requireActor, visibilityFor, audit } from './auth'
+import { mayReadRestricted, mayReveal, keepNote, notifyOffice, redactDetail, requireActor, visibilityFor, audit } from './auth'
 import { upsertIndicator } from './indicators'
 import { raiseIssue } from './issues'
 
@@ -136,18 +136,6 @@ async function writeSignal(
 ) {
   const stored = keepNote(input.category, input.note)
   const visibility = visibilityFor(input.category)
-  const label = LOG_CATEGORY_LABELS[input.category]
-  const signalId = await ctx.db.insert('signals', {
-    studentId: input.studentId,
-    source: LOG_CATEGORY_TOUCHPOINT[input.category],
-    domain: LOG_CATEGORY_DOMAIN[input.category],
-    title: label,
-    detail: stored,
-    severity: input.severity,
-    occurredAt: input.occurredAt,
-    visibility,
-    recordedBy: input.recordedBy,
-  })
   const logId = await ctx.db.insert('logs', {
     studentId: input.studentId,
     category: input.category,
@@ -158,6 +146,18 @@ async function writeSignal(
     note: stored,
     visibility,
     batchId: input.batchId,
+  })
+  const signalId = await ctx.db.insert('signals', {
+    studentId: input.studentId,
+    source: LOG_CATEGORY_TOUCHPOINT[input.category],
+    domain: LOG_CATEGORY_DOMAIN[input.category],
+    title: LOG_CATEGORY_LABELS[input.category],
+    detail: stored,
+    severity: input.severity,
+    occurredAt: input.occurredAt,
+    visibility,
+    recordedBy: input.recordedBy,
+    logId,
   })
   return { signalId, logId, stored }
 }
@@ -313,26 +313,58 @@ const logRow = v.object({
   recorderName: v.union(v.string(), v.null()),
   unit: supportUnit,
   restricted: v.boolean(),
+  revealable: v.boolean(),
   raisedConcern: v.boolean(),
 })
 
 async function describeLogs(ctx: QueryCtx, logs: Doc<'logs'>[]): Promise<Array<Record<string, unknown>>> {
   const students = await Promise.all(logs.map((log) => ctx.db.get(log.studentId)))
   const staff = await Promise.all(logs.map((log) => (log.recordedBy ? ctx.db.get(log.recordedBy) : null)))
-  return logs.map((log, index) => ({
-    _id: log._id,
-    studentId: log.studentId,
-    studentName: students[index]?.fullName ?? 'Unknown student',
-    category: log.category,
-    note: log.note,
-    occurredAt: log.occurredAt,
-    recordedBy: log.recordedBy ?? null,
-    recorderName: staff[index]?.fullName ?? null,
-    unit: log.unit,
-    restricted: log.visibility === 'restricted',
-    raisedConcern: log.raisedConcern ?? false,
-  }))
+  return logs.map((log, index) => {
+    const kept = redactDetail(log.note, log.visibility)
+    return {
+      _id: log._id,
+      studentId: log.studentId,
+      studentName: students[index]?.fullName ?? 'Unknown student',
+      category: log.category,
+      note: kept.detail,
+      occurredAt: log.occurredAt,
+      recordedBy: log.recordedBy ?? null,
+      recorderName: staff[index]?.fullName ?? null,
+      unit: log.unit,
+      restricted: log.visibility === 'restricted',
+      revealable: kept.redacted,
+      raisedConcern: log.raisedConcern ?? false,
+    }
+  })
 }
+
+/**
+ * A restricted note comes back only when the reader asks for it and says why.
+ * The ask is the record: who read it, which row, and the reason given.
+ */
+export const revealNote = mutation({
+  args: { token: v.string(), logId: v.id('logs'), reason: v.string() },
+  returns: v.object({ note: v.string() }),
+  handler: async (ctx, { token, logId, reason }) => {
+    const actor = await requireActor(ctx, token)
+    const log = await ctx.db.get(logId)
+    if (!log) throw new ConvexError('That record is gone.')
+    if (!mayReveal(actor, log.unit)) throw new ConvexError("Your office does not read this record.")
+    const why = reason.trim()
+    if (why.length < 8) throw new ConvexError('Write why you need to read this, in a few words.')
+    const student = await ctx.db.get(log.studentId)
+    await audit(ctx, {
+      actorId: actor._id,
+      action: 'reveal_restricted',
+      subject: 'log',
+      subjectId: logId,
+      studentId: log.studentId,
+      detail: `${actor.fullName} read a restricted ${log.category} note about ${student?.fullName ?? 'a student'}. Reason: ${why}`,
+    })
+    return { note: log.note }
+  },
+})
 
 export const feed = query({
   args: { token: v.string(), unit: v.optional(supportUnit) },

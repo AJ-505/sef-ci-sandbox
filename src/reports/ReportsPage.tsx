@@ -2,9 +2,10 @@ import { DownloadSimple, Printer } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
-import { Button, Panel, PanelBody, Select } from "@/design-system/ui";
+import { Badge, Button, Panel, PanelBody, Select } from "@/design-system/ui";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
+import { useActor } from "@/lib/session";
 import { officeMonthStart } from "@/lib/time";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
@@ -243,6 +244,8 @@ export function ReportsPage() {
 									</p>
 								</div>
 							) : null}
+
+							<AuditTrail />
 						</PanelBody>
 					</Panel>
 				) : (
@@ -298,6 +301,66 @@ function Ranked({
 
 function share(row: { enrolled: number; reached: number }) {
 	return row.enrolled ? row.reached / row.enrolled : 0;
+}
+
+const ACTION_WORDS: Record<string, string> = {
+	reveal_restricted: "Read a restricted record",
+	raise_concern: "Raised a concern",
+	sign_in: "Signed in",
+	import: "Imported a file",
+};
+
+function AuditTrail() {
+	const { actor, token } = useActor();
+	const [onlyReveals, setOnlyReveals] = useState(false);
+	const { data: entries } = useQuery(
+		convexQuery(
+			api.audit.trail,
+			onlyReveals ? { token, action: "reveal_restricted" } : { token },
+		),
+	);
+
+	if (actor.layer !== "director") return null;
+
+	return (
+		<div className="mt-8">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<h3 className="text-sm font-semibold text-ink">Who read what</h3>
+				<Button
+					variant={onlyReveals ? "primary" : "outline"}
+					size="sm"
+					onClick={() => setOnlyReveals((value) => !value)}
+				>
+					{onlyReveals
+						? "Showing restricted reads"
+						: "Show only restricted reads"}
+				</Button>
+			</div>
+			<p className="mt-1 max-w-3xl text-xs text-muted">
+				Every restricted note that was opened, by whom, and the reason given.
+				Only this office sees this list.
+			</p>
+			{!entries || entries.length === 0 ? (
+				<p className="mt-3 text-sm text-muted">Nothing on the trail yet.</p>
+			) : (
+				<ul className="mt-3 divide-y divide-border">
+					{entries.map((entry) => (
+						<li key={entry._id} className="flex flex-wrap gap-x-3 py-2">
+							<span className="w-32 shrink-0 text-[11px] text-faint">
+								{formatDate(entry.at)}
+							</span>
+							<Badge tone="outline">
+								{ACTION_WORDS[entry.action] ?? entry.action}
+							</Badge>
+							<span className="min-w-0 flex-1 text-xs text-ink-soft">
+								{entry.detail}
+							</span>
+						</li>
+					))}
+				</ul>
+			)}
+		</div>
+	);
 }
 
 type Coverage = {

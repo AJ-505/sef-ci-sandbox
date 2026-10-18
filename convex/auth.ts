@@ -79,6 +79,25 @@ export function keepNote(category: LogCategory, note: string): string {
 	return NO_NOTE_CATEGORIES.includes(category) ? '' : note.trim()
 }
 
+/**
+ * A restricted record keeps its place in the story but hides its text. The
+ * text comes back only through a reveal, and every reveal is written to the
+ * audit log with the reason the reader gave.
+ */
+export function redactDetail(
+	detail: string,
+	visibility: 'team' | 'restricted' | undefined,
+): { detail: string; redacted: boolean } {
+	if (visibility === 'restricted' && detail.length > 0) {
+		return { detail: '', redacted: true }
+	}
+	return { detail, redacted: false }
+}
+
+export function mayReveal(actor: Actor, unit: SupportUnit) {
+	return mayReadRestricted(actor, unit)
+}
+
 export async function audit(
 	ctx: MutationCtx,
 	entry: {

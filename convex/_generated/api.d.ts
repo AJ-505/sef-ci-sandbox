@@ -9,6 +9,7 @@
  */
 
 import type * as analytics from "../analytics.js";
+import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
 import type * as capture from "../capture.js";
 import type * as classification from "../classification.js";
@@ -22,6 +23,7 @@ import type * as indicators from "../indicators.js";
 import type * as ingest from "../ingest.js";
 import type * as issues from "../issues.js";
 import type * as mentorship from "../mentorship.js";
+import type * as migrations from "../migrations.js";
 import type * as reports from "../reports.js";
 import type * as residence from "../residence.js";
 import type * as seed from "../seed.js";
@@ -29,7 +31,6 @@ import type * as seedDesks from "../seedDesks.js";
 import type * as seedSources from "../seedSources.js";
 import type * as session from "../session.js";
 import type * as studentLife from "../studentLife.js";
-import type * as tmpcheck from "../tmpcheck.js";
 
 import type {
   ApiFromModules,
@@ -39,6 +40,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   analytics: typeof analytics;
+  audit: typeof audit;
   auth: typeof auth;
   capture: typeof capture;
   classification: typeof classification;
@@ -52,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   ingest: typeof ingest;
   issues: typeof issues;
   mentorship: typeof mentorship;
+  migrations: typeof migrations;
   reports: typeof reports;
   residence: typeof residence;
   seed: typeof seed;
@@ -59,7 +62,6 @@ declare const fullApi: ApiFromModules<{
   seedSources: typeof seedSources;
   session: typeof session;
   studentLife: typeof studentLife;
-  tmpcheck: typeof tmpcheck;
 }>;
 
 /**
