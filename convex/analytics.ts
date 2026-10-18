@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import { query } from './_generated/server'
+import type { QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import { redactDetail, requireActor } from './auth'
 import { supportUnit, touchpointKey, RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUPPORT_UNITS, TOUCHPOINT_KEYS } from './constants'
@@ -7,6 +8,8 @@ import { supportUnit, touchpointKey, RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUP
 const DAY = 86_400_000
 const LEVEL_ORDER = ['low', 'medium', 'high', 'critical'] as const
 type Level = (typeof LEVEL_ORDER)[number]
+
+const OPEN_ALERT_STATUSES = ['open', 'assigned', 'in_progress'] as const
 
 function maxLevel(current: Level, next: Level): Level {
   return LEVEL_ORDER.indexOf(next) > LEVEL_ORDER.indexOf(current) ? next : current
@@ -20,6 +23,35 @@ function monthKey(timestamp: number): string {
 function average(values: number[]): number {
   if (values.length === 0) return 0
   return values.reduce((sum, value) => sum + value, 0) / values.length
+}
+
+/**
+ * Newest first, and for rows written in the same millisecond, by document id
+ * descending. That is the order the created-at index already returns, so a
+ * filtered read and an unfiltered one agree on which rows come first.
+ */
+function newestFirst<T extends { _id: string }>(when: (row: T) => number) {
+  return (a: T, b: T) => {
+    const diff = when(b) - when(a)
+    if (diff !== 0) return diff
+    return a._id < b._id ? 1 : -1
+  }
+}
+
+/**
+ * Every alert still on someone's desk. Reading it status by status keeps Convex
+ * inside the index, so a resolved backlog never gets read at all.
+ */
+async function openAlerts(ctx: QueryCtx): Promise<Doc<'alerts'>[]> {
+  const rows: Doc<'alerts'>[] = []
+  for (const status of OPEN_ALERT_STATUSES) {
+    const page = await ctx.db
+      .query('alerts')
+      .withIndex('by_status_and_resolved_at', (q) => q.eq('status', status))
+      .collect()
+    rows.push(...page)
+  }
+  return rows
 }
 
 async function riskByStudent(ctx: { db: any }): Promise<Map<Id<'students'>, Level>> {
@@ -40,9 +72,8 @@ export const overview = query({
   handler: async (ctx) => {
     const now = Date.now()
     const students = await ctx.db.query('students').collect()
-    const alerts = await ctx.db.query('alerts').collect()
+    const alerts = await openAlerts(ctx)
     const actions = await ctx.db.query('supportActions').collect()
-    const signals = await ctx.db.query('signals').collect()
     const risk = await riskByStudent(ctx)
 
     const atRisk = students.filter((student) => {
@@ -51,16 +82,22 @@ export const overview = query({
     })
     const critical = students.filter((student) => risk.get(student._id) === 'critical')
 
-    const openAlerts = alerts.filter((alert) => alert.status !== 'resolved')
-    const criticalAlerts = openAlerts.filter((alert) => alert.severity === 'critical')
+    const criticalAlerts = alerts.filter((alert) => alert.severity === 'critical')
     const completedActions = actions.filter((action) => action.status === 'completed')
 
-    const pulseSignals = signals.filter(
-      (signal) => signal.source === 'feedback_surveys' && signal.title.includes('pulse') && typeof signal.value === 'number',
+    const surveySignals = await ctx.db
+      .query('signals')
+      .withIndex('by_source', (q) => q.eq('source', 'feedback_surveys'))
+      .collect()
+    const pulseSignals = surveySignals.filter(
+      (signal) => signal.title.includes('pulse') && typeof signal.value === 'number',
     )
     const wellbeingIndex = average(pulseSignals.map((signal) => signal.value as number))
 
-    const recentSignals = signals.filter((signal) => signal.occurredAt > now - 30 * DAY)
+    const recentSignals = await ctx.db
+      .query('signals')
+      .withIndex('by_occurred_at', (q) => q.gt('occurredAt', now - 30 * DAY))
+      .collect()
     const activeTouchpoints = new Set(recentSignals.map((signal) => signal.source))
 
     const housingIssues = await ctx.db.query('housingIssues').collect()
@@ -74,7 +111,7 @@ export const overview = query({
       activeStudents: students.filter((student) => student.status === 'active').length,
       atRiskStudents: atRisk.length,
       criticalStudents: critical.length,
-      openAlerts: openAlerts.length,
+      openAlerts: alerts.length,
       criticalAlerts: criticalAlerts.length,
       resolutionRate: actions.length === 0 ? 0 : completedActions.length / actions.length,
       completedActions: completedActions.length,
@@ -97,12 +134,11 @@ export const schoolBreakdown = query({
   args: {},
   handler: async (ctx) => {
     const students = await ctx.db.query('students').collect()
-    const alerts = await ctx.db.query('alerts').collect()
+    const alerts = await openAlerts(ctx)
     const risk = await riskByStudent(ctx)
 
     const alertsByStudent = new Map<Id<'students'>, number>()
     for (const alert of alerts) {
-      if (alert.status === 'resolved') continue
       alertsByStudent.set(alert.studentId, (alertsByStudent.get(alert.studentId) ?? 0) + 1)
     }
 
@@ -136,26 +172,28 @@ export const schoolBreakdown = query({
 export const touchpointStats = query({
   args: {},
   handler: async (ctx) => {
-    const signals = await ctx.db.query('signals').collect()
     const now = Date.now()
-    const bySource = new Map<string, { count: number; negative: number; lastAt: number }>()
-    for (const signal of signals) {
-      const entry = bySource.get(signal.source) ?? { count: 0, negative: 0, lastAt: 0 }
-      entry.count += 1
-      if (signal.severity === 'high' || signal.severity === 'critical') entry.negative += 1
-      if (signal.occurredAt > entry.lastAt) entry.lastAt = signal.occurredAt
-      bySource.set(signal.source, entry)
-    }
-    return TOUCHPOINT_KEYS.map((source) => {
-      const entry = bySource.get(source) ?? { count: 0, negative: 0, lastAt: 0 }
-      return {
-        source,
-        count: entry.count,
-        negative: entry.negative,
-        lastAt: entry.lastAt,
-        active: entry.lastAt > now - 30 * DAY,
-      }
-    })
+    return Promise.all(
+      TOUCHPOINT_KEYS.map(async (source) => {
+        const signals = await ctx.db
+          .query('signals')
+          .withIndex('by_source_occurred', (q) => q.eq('source', source))
+          .collect()
+        let negative = 0
+        let lastAt = 0
+        for (const signal of signals) {
+          if (signal.severity === 'high' || signal.severity === 'critical') negative += 1
+          if (signal.occurredAt > lastAt) lastAt = signal.occurredAt
+        }
+        return {
+          source,
+          count: signals.length,
+          negative,
+          lastAt,
+          active: lastAt > now - 30 * DAY,
+        }
+      }),
+    )
   },
 })
 
@@ -163,7 +201,6 @@ export const signalTrend = query({
   args: { months: v.optional(v.number()) },
   handler: async (ctx, { months }) => {
     const span = months ?? 12
-    const signals = await ctx.db.query('signals').collect()
     const now = Date.now()
     const buckets = new Map<string, Record<string, number>>()
     const keys: string[] = []
@@ -175,6 +212,13 @@ export const signalTrend = query({
       keys.push(key)
       buckets.set(key, {})
     }
+
+    const first = Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() - (span - 1), 1)
+    const signals = await ctx.db
+      .query('signals')
+      .withIndex('by_occurred_at', (q) => q.gte('occurredAt', first))
+      .collect()
+
     for (const signal of signals) {
       const key = monthKey(signal.occurredAt)
       const bucket = buckets.get(key)
@@ -197,33 +241,64 @@ export const signalTrend = query({
 export const riskDistribution = query({
   args: {},
   handler: async (ctx) => {
-    const indicators = await ctx.db.query('riskIndicators').collect()
-    return RISK_TYPES.map((type) => {
-      const matching = indicators.filter((indicator) => indicator.type === type && indicator.active)
-      return {
-        type,
-        low: matching.filter((indicator) => indicator.level === 'low').length,
-        medium: matching.filter((indicator) => indicator.level === 'medium').length,
-        high: matching.filter((indicator) => indicator.level === 'high').length,
-        critical: matching.filter((indicator) => indicator.level === 'critical').length,
-        total: matching.length,
-      }
-    })
+    return Promise.all(
+      RISK_TYPES.map(async (type) => {
+        const rows = await ctx.db
+          .query('riskIndicators')
+          .withIndex('by_type', (q) => q.eq('type', type))
+          .collect()
+        const matching = rows.filter((indicator) => indicator.active)
+        return {
+          type,
+          low: matching.filter((indicator) => indicator.level === 'low').length,
+          medium: matching.filter((indicator) => indicator.level === 'medium').length,
+          high: matching.filter((indicator) => indicator.level === 'high').length,
+          critical: matching.filter((indicator) => indicator.level === 'critical').length,
+          total: matching.length,
+        }
+      }),
+    )
   },
 })
 
 export const alertFeed = query({
   args: { limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
   handler: async (ctx, { limit, unit, status }) => {
-    let alerts = await ctx.db.query('alerts').withIndex('by_created_at').order('desc').collect()
-    if (unit) alerts = alerts.filter((alert) => alert.assignedUnit === unit)
-    if (status) alerts = alerts.filter((alert) => alert.status === status)
-    const capped = alerts.slice(0, limit ?? 40)
+    const page = limit ?? 40
+    let alerts: Doc<'alerts'>[]
+    if (status) {
+      const wanted = status as Doc<'alerts'>['status']
+      alerts = await ctx.db
+        .query('alerts')
+        .withIndex('by_status_and_resolved_at', (q) => q.eq('status', wanted))
+        .collect()
+      if (unit) alerts = alerts.filter((alert) => alert.assignedUnit === unit)
+      alerts.sort(newestFirst<Doc<'alerts'>>((alert) => alert.createdAt))
+    } else if (unit) {
+      alerts = await ctx.db
+        .query('alerts')
+        .withIndex('by_unit', (q) => q.eq('assignedUnit', unit))
+        .collect()
+      alerts.sort(newestFirst<Doc<'alerts'>>((alert) => alert.createdAt))
+    } else {
+      alerts = await ctx.db.query('alerts').withIndex('by_created_at').order('desc').take(page)
+    }
+    const capped = alerts.slice(0, page)
 
     const students = await Promise.all(capped.map((alert) => ctx.db.get(alert.studentId)))
-    const actions = await ctx.db.query('supportActions').collect()
+    const actionRows = await Promise.all(
+      capped.map((alert) =>
+        ctx.db
+          .query('supportActions')
+          .withIndex('by_alert', (q) => q.eq('alertId', alert._id))
+          .collect(),
+      ),
+    )
     const actionByAlert = new Map<Id<'alerts'>, Doc<'supportActions'>>()
-    for (const action of actions) actionByAlert.set(action.alertId, action)
+    capped.forEach((alert, index) => {
+      const rows = actionRows[index]
+      if (rows.length > 0) actionByAlert.set(alert._id, rows[rows.length - 1])
+    })
 
     return capped.map((alert, index) => {
       const student = students[index]
@@ -251,11 +326,20 @@ export const alertFeed = query({
 export const supportActionFeed = query({
   args: { limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
   handler: async (ctx, { limit, unit, status }) => {
-    let actions = await ctx.db.query('supportActions').collect()
-    if (unit) actions = actions.filter((action) => action.unit === unit)
-    if (status) actions = actions.filter((action) => action.status === status)
-    actions.sort((a, b) => b.openedAt - a.openedAt)
-    const capped = actions.slice(0, limit ?? 60)
+    const page = limit ?? 60
+    let actions: Doc<'supportActions'>[]
+    if (status) {
+      const wanted = status as Doc<'supportActions'>['status']
+      actions = await ctx.db.query('supportActions').withIndex('by_status', (q) => q.eq('status', wanted)).collect()
+      if (unit) actions = actions.filter((action) => action.unit === unit)
+      actions.sort(newestFirst<Doc<'supportActions'>>((action) => action.openedAt))
+    } else if (unit) {
+      actions = await ctx.db.query('supportActions').withIndex('by_unit', (q) => q.eq('unit', unit)).collect()
+      actions.sort(newestFirst<Doc<'supportActions'>>((action) => action.openedAt))
+    } else {
+      actions = await ctx.db.query('supportActions').withIndex('by_opened_at').order('desc').take(page)
+    }
+    const capped = actions.slice(0, page)
 
     const students = await Promise.all(capped.map((action) => ctx.db.get(action.studentId)))
     return capped.map((action, index) => {
@@ -281,18 +365,19 @@ export const supportActionFeed = query({
 export const supportPipeline = query({
   args: {},
   handler: async (ctx) => {
-    const actions = await ctx.db.query('supportActions').collect()
-    return SUPPORT_UNITS.map((unit) => {
-      const matching = actions.filter((action) => action.unit === unit)
-      return {
-        unit,
-        pending: matching.filter((action) => action.status === 'pending').length,
-        active: matching.filter((action) => action.status === 'active').length,
-        completed: matching.filter((action) => action.status === 'completed').length,
-        declined: matching.filter((action) => action.status === 'declined').length,
-        total: matching.length,
-      }
-    })
+    return Promise.all(
+      SUPPORT_UNITS.map(async (unit) => {
+        const actions = await ctx.db.query('supportActions').withIndex('by_unit', (q) => q.eq('unit', unit)).collect()
+        return {
+          unit,
+          pending: actions.filter((action) => action.status === 'pending').length,
+          active: actions.filter((action) => action.status === 'active').length,
+          completed: actions.filter((action) => action.status === 'completed').length,
+          declined: actions.filter((action) => action.status === 'declined').length,
+          total: actions.length,
+        }
+      }),
+    )
   },
 })
 
@@ -300,12 +385,14 @@ export const topRiskStudents = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit }) => {
     const students = await ctx.db.query('students').collect()
-    const indicators = await ctx.db.query('riskIndicators').collect()
-    const alerts = await ctx.db.query('alerts').collect()
+    const indicators = await ctx.db
+      .query('riskIndicators')
+      .withIndex('by_active', (q) => q.eq('active', true))
+      .collect()
+    const alerts = await openAlerts(ctx)
 
     const scoreByStudent = new Map<Id<'students'>, { score: number; level: Level; count: number }>()
     for (const indicator of indicators) {
-      if (!indicator.active) continue
       const entry = scoreByStudent.get(indicator.studentId) ?? { score: 0, level: 'low' as Level, count: 0 }
       entry.score = Math.max(entry.score, indicator.score)
       entry.level = maxLevel(entry.level, indicator.level)
@@ -315,7 +402,6 @@ export const topRiskStudents = query({
 
     const openAlertsByStudent = new Map<Id<'students'>, number>()
     for (const alert of alerts) {
-      if (alert.status === 'resolved') continue
       openAlertsByStudent.set(alert.studentId, (openAlertsByStudent.get(alert.studentId) ?? 0) + 1)
     }
 
@@ -351,7 +437,17 @@ export const studentDirectory = query({
     riskLevel: v.optional(v.string()),
   },
   handler: async (ctx, { search, school, status, riskLevel }) => {
-    let students = await ctx.db.query('students').collect()
+    let students: Doc<'students'>[]
+    if (school) {
+      students = await ctx.db.query('students').withIndex('by_school', (q) => q.eq('school', school)).collect()
+    } else if (status) {
+      students = await ctx.db
+        .query('students')
+        .withIndex('by_status', (q) => q.eq('status', status as Doc<'students'>['status']))
+        .collect()
+    } else {
+      students = await ctx.db.query('students').collect()
+    }
     const risk = await riskByStudent(ctx)
 
     if (school) students = students.filter((student) => student.school === school)
@@ -487,6 +583,7 @@ export const touchpointCoverage = query({
 })
 
 export const directorySummary = query({
+  args: {},
   handler: async (ctx) => {
     const students = await ctx.db.query('students').collect()
     const risk = await riskByStudent(ctx)
@@ -498,7 +595,6 @@ export const directorySummary = query({
     return counts
   },
 })
-
 
 export const touchpointDetail = query({
   args: { source: touchpointKey, limit: v.optional(v.number()) },

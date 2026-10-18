@@ -153,7 +153,8 @@ export default defineSchema({
     .index('by_student', ['studentId'])
     .index('by_alert', ['alertId'])
     .index('by_unit', ['unit'])
-    .index('by_status', ['status']),
+    .index('by_status', ['status'])
+    .index('by_opened_at', ['openedAt']),
 
   mentors: defineTable({
     fullName: v.string(),
