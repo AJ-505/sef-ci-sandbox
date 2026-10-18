@@ -53,7 +53,7 @@ export function LogPage() {
 	);
 
 	const search = useSearch({ from: "/log" });
-	const [mode, setMode] = useState<"log" | "concern">(search.mode);
+	const [mode, setMode] = useState<"log" | "concern">(search.mode ?? "log");
 	const [student, setStudent] = useState<Student | null>(null);
 	const [category, setCategory] = useState<string>(() => {
 		const asked = search.category;

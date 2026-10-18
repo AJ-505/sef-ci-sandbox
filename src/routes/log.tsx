@@ -2,9 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LogPage } from "@/capture/LogPage";
 
 export const Route = createFileRoute("/log")({
-	validateSearch: (search: Record<string, unknown>) => ({
-		mode: search.mode === "concern" ? ("concern" as const) : ("log" as const),
-		category: typeof search.category === "string" ? search.category : undefined,
-	}),
+	validateSearch: (search: Record<string, unknown>) => {
+		const next: { mode?: "log" | "concern"; category?: string } = {};
+		if (search.mode === "concern") next.mode = "concern";
+		else if (search.mode === "log") next.mode = "log";
+		if (typeof search.category === "string") next.category = search.category;
+		return next;
+	},
 	component: LogPage,
 });

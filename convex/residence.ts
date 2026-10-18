@@ -1,8 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { audit, requireActor } from "./auth";
+import { audit, requireActor, requireUnitOrOffice } from "./auth";
 import { housingIssueStatus, housingIssueType, severity } from "./constants";
 
 const RESIDENT_LIMIT = 200;
@@ -199,10 +198,7 @@ export const resolveIssue = mutation({
 		status: housingIssueStatus,
 	},
 	handler: async (ctx, { token, issueId, status }) => {
-		const actor = await requireActor(ctx, token)
-		if (actor.layer === "officer" && actor.unit !== "residence_life") {
-			throw new ConvexError("Only Residence Life or the director's office can change a housing issue.");
-		}
+		await requireUnitOrOffice(ctx, token, "residence_life", "change a housing issue")
 		await ctx.db.patch(issueId, {
 			status,
 			resolvedAt: status === "resolved" ? Date.now() : undefined,

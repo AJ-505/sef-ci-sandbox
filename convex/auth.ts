@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
-import { RESTRICTED_CATEGORIES, NO_NOTE_CATEGORIES, STAFF_LAYER_RANK } from './constants'
+import { RESTRICTED_CATEGORIES, NO_NOTE_CATEGORIES, STAFF_LAYER_RANK, UNIT_LABELS } from './constants'
 import type { LogCategory, NotificationKind, StaffLayer, SupportUnit } from './constants'
 import { staffLayer } from './constants'
 import { internalMutation } from './_generated/server'
@@ -53,6 +53,24 @@ export async function actorFromToken(ctx: QueryCtx, token: string): Promise<Acto
 export async function requireOutranks(ctx: QueryCtx, token: string, layer: StaffLayer): Promise<Actor> {
 	const actor = await requireActor(ctx, token)
 	if (!outranks(actor, layer)) throw new ConvexError('Your office cannot do this.')
+	return actor
+}
+
+/**
+ * For work that belongs to one unit, such as a housing issue or a mentor
+ * match. The unit's own officers may do it, and so may the director's office
+ * and above.
+ */
+export async function requireUnitOrOffice(
+	ctx: QueryCtx,
+	token: string,
+	unit: SupportUnit,
+	what: string,
+): Promise<Actor> {
+	const actor = await requireActor(ctx, token)
+	if (actor.layer === 'officer' && actor.unit !== unit) {
+		throw new ConvexError(`Only ${UNIT_LABELS[unit]} or the director's office can ${what}.`)
+	}
 	return actor
 }
 
