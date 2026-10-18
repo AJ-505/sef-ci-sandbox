@@ -9,6 +9,7 @@ const DEMO_COUNTS: Record<string, number> = {
   'hostel-report': 55,
   'financial-aid': 45,
   'experience-survey': 65,
+  'workstudy-hours': 40,
 }
 
 export const insertRules = internalMutation({

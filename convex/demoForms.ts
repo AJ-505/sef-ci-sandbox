@@ -121,6 +121,25 @@ const RESIDENCE_NARRATIVE: Record<string, string[]> = {
   ],
 }
 
+const WORKSTUDY_NARRATIVE: Record<string, string[]> = {
+  critical: [
+    'I worked every night this week and I am falling behind in my courses.',
+    'The hours are far beyond what I agreed and I cannot keep up with classes.',
+  ],
+  high: [
+    'The shift ran late most nights and my grades are slipping.',
+    'I am covering another student shift as well as my own.',
+  ],
+  medium: [
+    'The hours were longer than usual but the work was manageable.',
+    'A busy week, and my supervisor was fair about the timetable.',
+  ],
+  low: [
+    'Quiet week at the desk and I kept up with my reading.',
+    'Normal hours and the work went well.',
+  ],
+}
+
 const FINANCIAL_SCALE: Record<string, string> = {
   critical: 'No, and I have no support at all',
   high: 'No, I am struggling',
@@ -240,6 +259,28 @@ export const DEMO_TEMPLATES: DemoTemplate[] = [
         { question: 'Matric number', answer: student.studentNumber },
         { question: 'How satisfied are you with your overall student experience?', answer: scaleFor(random, false) },
         { question: 'What should the university improve?', answer: pick(random, WELLBEING_NARRATIVE[band]) },
+      ]
+    },
+  },
+  {
+    key: 'workstudy-hours',
+    name: 'Work-Study Timesheet',
+    provider: 'power_automate',
+    description: 'Weekly hours pushed in by a Power Automate flow when a supervisor closes the timesheet.',
+    touchpoint: 'work_study',
+    defaultDomain: 'engagement',
+    formTitle: 'Work-Study Timesheet',
+    formUrl: 'https://make.powerautomate.com/flows/workstudy-timesheet',
+    fieldMapping: [
+      { question: 'Student number', field: 'studentNumber' },
+      { question: 'How did the week go?', field: 'narrative' },
+    ],
+    buildAnswers: (student, random) => {
+      const band = severityBand(random)
+      return [
+        { question: 'Student number', answer: student.studentNumber },
+        { question: 'Hours worked this week', answer: String(2 + Math.floor(random() * 14)) },
+        { question: 'How did the week go?', answer: pick(random, WORKSTUDY_NARRATIVE[band]) },
       ]
     },
   },
