@@ -448,6 +448,7 @@ function SaveButton({
 							token,
 							studentId: student._id as Id<"students">,
 							category: category as never,
+							note,
 						});
 						onDone(`Recorded ${student.fullName}.`);
 						return;
