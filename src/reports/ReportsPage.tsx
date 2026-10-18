@@ -407,7 +407,7 @@ function downloadCoverageCsv(
 				row.year,
 				row.enrolled,
 				row.reached,
-				(share(row) * 100).toFixed(1) + "%",
+				`${(share(row) * 100).toFixed(1)}%`,
 				row.openConcerns,
 				row.highRisk,
 			].join(","),
@@ -417,11 +417,11 @@ function downloadCoverageCsv(
 			"",
 			coverage.totals.enrolled,
 			coverage.totals.reached,
-			(
+			`${(
 				(coverage.totals.enrolled
 					? coverage.totals.reached / coverage.totals.enrolled
 					: 0) * 100
-			).toFixed(1) + "%",
+			).toFixed(1)}%`,
 			coverage.totals.openConcerns,
 			coverage.totals.highRisk,
 		].join(","),

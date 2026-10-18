@@ -465,7 +465,7 @@ export default defineSchema({
     .index('by_student', ['studentId']),
 
   importBatches: defineTable({
-    sourceId: v.id('dataSources'),
+    sourceId: v.optional(v.id('dataSources')),
     fileName: v.string(),
     status: v.string(),
     rows: v.number(),

@@ -231,6 +231,9 @@ export const SUPPORT_UNITS = supportUnit.members.map((member) => member.value) a
 export const ALERT_STATUSES = alertStatus.members.map((member) => member.value) as AlertStatus[]
 export const STAFF_LAYERS = staffLayer.members.map((member) => member.value) as StaffLayer[]
 export const OPEN_ALERT_STATUSES: AlertStatus[] = ['open', 'assigned', 'in_progress']
+
+export const ATTENDANCE_FLOOR = 85
+export const ATTENDANCE_MIN_CLASSES = 10
 export const ESCALATES_TO: Record<StaffLayer, StaffLayer | null> = {
   officer: 'director',
   director: 'vc',

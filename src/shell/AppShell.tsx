@@ -3,6 +3,7 @@ import {
 	Buildings,
 	ChartLineUp,
 	ClipboardText,
+	FileArrowUp,
 	FileText,
 	HandHeart,
 	Handshake,
@@ -36,6 +37,7 @@ const MAIN_NAV = [
 	{ to: "/assignment", label: "Assign work", icon: ClipboardText },
 	{ to: "/reports", label: "Reports", icon: FileText },
 	{ to: "/sources", label: "Forms and sources", icon: PlugsConnected },
+	{ to: "/import", label: "Bring in a file", icon: FileArrowUp },
 ] as const;
 
 const MORE_NAV = [

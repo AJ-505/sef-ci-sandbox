@@ -9,12 +9,14 @@
  */
 
 import type * as analytics from "../analytics.js";
+import type * as attendance from "../attendance.js";
 import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
 import type * as capture from "../capture.js";
 import type * as classification from "../classification.js";
 import type * as constants from "../constants.js";
 import type * as crons from "../crons.js";
+import type * as csv from "../csv.js";
 import type * as dataSources from "../dataSources.js";
 import type * as demoForms from "../demoForms.js";
 import type * as forms from "../forms.js";
@@ -42,12 +44,14 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   analytics: typeof analytics;
+  attendance: typeof attendance;
   audit: typeof audit;
   auth: typeof auth;
   capture: typeof capture;
   classification: typeof classification;
   constants: typeof constants;
   crons: typeof crons;
+  csv: typeof csv;
   dataSources: typeof dataSources;
   demoForms: typeof demoForms;
   forms: typeof forms;
