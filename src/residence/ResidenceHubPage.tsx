@@ -25,6 +25,7 @@ import {
 	Select,
 	Skeleton,
 } from "@/design-system/ui";
+import { HubCoverage } from "@/hubs/HubCoverage";
 import {
 	formatCompact,
 	formatDate,
@@ -92,6 +93,13 @@ export function ResidenceHubPage() {
 				description={HUB_DESCRIPTIONS.residence}
 			/>
 			<PageBody className="flex flex-col gap-5">
+				<HubCoverage
+					title="Students seen in residence"
+					description="What wardens and hall staff actually recorded, not what the hostel list says."
+					sources={["residence_life"]}
+					recordCategory="residence_visit"
+				/>
+
 				<div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
 					<MetricCard
 						label="Residents"

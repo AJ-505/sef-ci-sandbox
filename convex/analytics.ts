@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { query } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { redactDetail } from './auth'
+import { redactDetail, requireActor } from './auth'
 import { supportUnit, touchpointKey, RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUPPORT_UNITS, TOUCHPOINT_KEYS } from './constants'
 
 const DAY = 86_400_000
@@ -443,8 +443,50 @@ export const studentProfile = query({
   },
 })
 
+const TOUCHPOINT_SCAN = 3000
+const THIRTY_DAYS = 30 * 86_400_000
+
+/**
+ * A hub is a place where students are seen, so it has to say how many it has
+ * seen. This is the difference between a page that displays activity and a
+ * source that produces the record.
+ */
+export const touchpointCoverage = query({
+  args: { token: v.string(), sources: v.array(touchpointKey) },
+  returns: v.array(
+    v.object({
+      source: touchpointKey,
+      contacts: v.number(),
+      students: v.number(),
+      last30Days: v.number(),
+      lastAt: v.union(v.number(), v.null()),
+    }),
+  ),
+  handler: async (ctx, { token, sources }) => {
+    await requireActor(ctx, token)
+    const cutoff = Date.now() - THIRTY_DAYS
+    const rows = []
+    for (const source of sources) {
+      const signals = await ctx.db
+        .query('signals')
+        .withIndex('by_source_occurred', (q) => q.eq('source', source))
+        .order('desc')
+        .take(TOUCHPOINT_SCAN)
+      const all = new Set(signals.map((signal) => signal.studentId))
+      const recent = new Set(signals.filter((signal) => signal.occurredAt >= cutoff).map((signal) => signal.studentId))
+      rows.push({
+        source,
+        contacts: signals.length,
+        students: all.size,
+        last30Days: recent.size,
+        lastAt: signals.length > 0 ? signals[0].occurredAt : null,
+      })
+    }
+    return rows
+  },
+})
+
 export const directorySummary = query({
-  args: {},
   handler: async (ctx) => {
     const students = await ctx.db.query('students').collect()
     const risk = await riskByStudent(ctx)

@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import { query } from "./_generated/server";
 import type { ElectionStatus } from "./constants";
-import { clubCategory, electionStatus } from "./constants";
+import { clubCategory } from "./constants";
 
 const IN_PROGRESS: ReadonlySet<ElectionStatus> = new Set([
 	"nominations",
@@ -120,19 +120,5 @@ export const events = query({
 				...event,
 				fillRate: event.capacity === 0 ? 0 : event.registered / event.capacity,
 			}));
-	},
-});
-
-export const setElectionStatus = mutation({
-	args: { electionId: v.id("elections"), status: electionStatus },
-	handler: async (ctx, { electionId, status }) => {
-		await ctx.db.patch(electionId, { status });
-	},
-});
-
-export const approveCandidate = mutation({
-	args: { candidateId: v.id("candidates"), approved: v.boolean() },
-	handler: async (ctx, { candidateId, approved }) => {
-		await ctx.db.patch(candidateId, { approved });
 	},
 });

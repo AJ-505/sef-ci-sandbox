@@ -18,6 +18,7 @@ import {
 	PanelHeader,
 	Select,
 } from "@/design-system/ui";
+import { HubCoverage } from "@/hubs/HubCoverage";
 import { formatNumber, formatPercent, relativeTime } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { PageBody, PageHeader } from "@/shell/AppShell";
@@ -63,6 +64,13 @@ export function MentorshipHubPage() {
 				description={HUB_DESCRIPTIONS.mentorship}
 			/>
 			<PageBody className="flex flex-col gap-5">
+				<HubCoverage
+					title="Students met by a mentor"
+					description="Meetings that were written down. A mentor who never records is invisible here."
+					sources={["mentoring"]}
+					recordCategory="mentor_meeting"
+				/>
+
 				<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
 					<MetricCard
 						label="Mentors"

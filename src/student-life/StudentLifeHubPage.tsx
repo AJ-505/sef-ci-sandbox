@@ -6,14 +6,13 @@ import {
 	EVENT_TYPE_LABELS,
 	HUB_DESCRIPTIONS,
 } from "@convex/constants";
-import { useConvexMutation } from "@convex-dev/react-query";
 import {
 	CalendarDots,
 	EnvelopeSimple,
 	MapPin,
 	Users,
 } from "@phosphor-icons/react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Suspense, useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
@@ -28,6 +27,7 @@ import {
 	Select,
 	Skeleton,
 } from "@/design-system/ui";
+import { HubCoverage } from "@/hubs/HubCoverage";
 import {
 	formatCompact,
 	formatNumber,
@@ -41,10 +41,6 @@ const ANY = "all";
 
 const DETAIL_SKELETON_ROWS = ["one", "two", "three", "four"];
 const CLUB_SKELETON_CARDS = ["one", "two", "three", "four", "five", "six"];
-
-const statusOptions = Object.entries(ELECTION_STATUS_LABELS).map(
-	([value, label]) => ({ value, label }),
-);
 
 interface ElectionSummary {
 	_id: string;
@@ -99,9 +95,6 @@ export function StudentLifeHubPage() {
 	const { data: events } = useSuspenseQuery(
 		convexQuery(api.studentLife.events, {}),
 	);
-	const { mutate: setStatus } = useMutation({
-		mutationFn: useConvexMutation(api.studentLife.setElectionStatus),
-	});
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [category, setCategory] = useState(ANY);
 
@@ -121,6 +114,13 @@ export function StudentLifeHubPage() {
 				description={HUB_DESCRIPTIONS.student_life}
 			/>
 			<PageBody className="flex flex-col gap-5">
+				<HubCoverage
+					title="Students seen here"
+					description="What this hub has actually recorded about students, not what its own tables say about clubs."
+					sources={["student_clubs", "student_council", "sports_rec"]}
+					recordCategory="club_activity"
+				/>
+
 				<div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
 					<MetricCard
 						label="Clubs"
@@ -158,7 +158,7 @@ export function StudentLifeHubPage() {
 				<Panel>
 					<PanelHeader
 						title="Council elections"
-						description="Track each contest, set its stage and review the candidates."
+						description="A read only record of each contest. Stages are changed in the council's own system."
 					/>
 					<PanelBody className="pt-1">
 						{elections.length === 0 ? (
@@ -174,12 +174,6 @@ export function StudentLifeHubPage() {
 										election={election}
 										active={election._id === activeId}
 										onSelect={setSelectedId}
-										onStatusChange={(status) =>
-											setStatus({
-												electionId: election._id as never,
-												status: status as never,
-											})
-										}
 									/>
 								))}
 							</ul>
@@ -238,12 +232,10 @@ function ElectionRow({
 	election,
 	active,
 	onSelect,
-	onStatusChange,
 }: {
 	election: ElectionSummary;
 	active: boolean;
 	onSelect: (id: string) => void;
-	onStatusChange: (status: string) => void;
 }) {
 	const turnout = election.eligibleVoters
 		? election.ballotsCast / election.eligibleVoters
@@ -271,17 +263,9 @@ function ElectionRow({
 							{formatShortDate(election.votingOpensAt)}
 						</p>
 					</button>
-					<div className="flex items-center gap-2">
-						<Badge tone={election.inProgress ? "accent" : "neutral"}>
-							{ELECTION_STATUS_LABELS[election.status as never]}
-						</Badge>
-						<Select
-							ariaLabel={`Status for ${election.title}`}
-							value={election.status}
-							onChange={onStatusChange}
-							options={statusOptions}
-						/>
-					</div>
+					<Badge tone={election.inProgress ? "accent" : "neutral"}>
+						{ELECTION_STATUS_LABELS[election.status as never]}
+					</Badge>
 				</div>
 				<div className="mt-2.5 flex items-center gap-3">
 					<div className="h-2 flex-1 overflow-hidden rounded-full bg-panel-muted">
@@ -309,10 +293,6 @@ function ElectionDetailPanel({ electionId }: { electionId: string }) {
 			electionId: electionId as never,
 		}),
 	);
-	const { mutate: approve, isPending } = useMutation({
-		mutationFn: useConvexMutation(api.studentLife.approveCandidate),
-	});
-
 	if (!detail) {
 		return (
 			<Panel>
@@ -381,22 +361,9 @@ function ElectionDetailPanel({ electionId }: { electionId: string }) {
 											{formatNumber(candidate.votes)}
 										</td>
 										<td className="px-3 py-2.5 text-right">
-											<button
-												type="button"
-												disabled={isPending}
-												onClick={() =>
-													approve({
-														candidateId: candidate._id as never,
-														approved: !candidate.approved,
-													})
-												}
-												aria-pressed={candidate.approved}
-												className="inline-flex cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-											>
-												<Badge tone={candidate.approved ? "accent" : "neutral"}>
-													{candidate.approved ? "Approved" : "Approve"}
-												</Badge>
-											</button>
+											<Badge tone={candidate.approved ? "accent" : "neutral"}>
+												{candidate.approved ? "Approved" : "Not approved"}
+											</Badge>
 										</td>
 									</tr>
 								))}

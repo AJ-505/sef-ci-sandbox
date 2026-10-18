@@ -7,6 +7,7 @@ import {
 	WarningCircle,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
 	Button,
@@ -51,11 +52,14 @@ export function LogPage() {
 		convexQuery(api.capture.mineToday, { token }),
 	);
 
-	const [mode, setMode] = useState<"log" | "concern">("log");
+	const search = useSearch({ from: "/log" });
+	const [mode, setMode] = useState<"log" | "concern">(search.mode);
 	const [student, setStudent] = useState<Student | null>(null);
-	const [category, setCategory] = useState<string>(
-		pickDefaultCategory(categories, actor.unit),
-	);
+	const [category, setCategory] = useState<string>(() => {
+		const asked = search.category;
+		if (asked && categories.some((item) => item.value === asked)) return asked;
+		return pickDefaultCategory(categories, actor.unit);
+	});
 	const [note, setNote] = useState("");
 	const [severity, setSeverity] =
 		useState<(typeof CONCERN_SEVERITIES)[number]>("high");
@@ -131,6 +135,7 @@ export function LogPage() {
 									<button
 										key={item.value}
 										type="button"
+										aria-pressed={item.value === category}
 										onClick={() => {
 											setCategory(item.value);
 											setDone(null);
