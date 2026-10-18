@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
+import { requireOutranks } from './auth'
 import { classify, resolveIdentity } from './classification'
 import type { FieldMapping } from './classification'
 import { mappedField, signalDomain, sourceProvider, sourceStatus, touchpointKey } from './constants'
@@ -174,6 +175,7 @@ export const studentName = query({
 
 export const create = mutation({
   args: {
+    token: v.string(),
     name: v.string(),
     provider: sourceProvider,
     description: v.string(),
@@ -183,6 +185,7 @@ export const create = mutation({
     fieldMapping: fieldMappingValidator,
   },
   handler: async (ctx, args) => {
+    await requireOutranks(ctx, args.token, 'director')
     const config = { ...args.config }
     if (args.provider === 'power_automate' && !config.webhookSecret) {
       config.webhookSecret = randomToken('wh')
@@ -232,6 +235,7 @@ export const studentSearch = query({
 
 export const update = mutation({
   args: {
+    token: v.string(),
     sourceId: v.id('dataSources'),
     name: v.optional(v.string()),
     description: v.optional(v.string()),
@@ -241,7 +245,8 @@ export const update = mutation({
     config: v.optional(sourceConfig),
     fieldMapping: v.optional(fieldMappingValidator),
   },
-  handler: async (ctx, { sourceId, ...patch }) => {
+  handler: async (ctx, { token, sourceId, ...patch }) => {
+    await requireOutranks(ctx, token, 'director')
     const source = await ctx.db.get(sourceId)
     if (!source) throw new Error('Data source not found')
     await ctx.db.patch(sourceId, patch)
@@ -249,8 +254,9 @@ export const update = mutation({
 })
 
 export const remove = mutation({
-  args: { sourceId: v.id('dataSources') },
-  handler: async (ctx, { sourceId }) => {
+  args: { token: v.string(), sourceId: v.id('dataSources') },
+  handler: async (ctx, { token, sourceId }) => {
+    await requireOutranks(ctx, token, 'director')
     const responses = await ctx.db.query('sourceResponses').withIndex('by_source', (q) => q.eq('sourceId', sourceId)).collect()
     for (const row of responses) await ctx.db.delete(row._id)
     const runs = await ctx.db.query('ingestionRuns').withIndex('by_source', (q) => q.eq('sourceId', sourceId)).collect()
@@ -260,8 +266,9 @@ export const remove = mutation({
 })
 
 export const linkResponse = mutation({
-  args: { responseId: v.id('sourceResponses'), studentId: v.id('students') },
-  handler: async (ctx, { responseId, studentId }) => {
+  args: { token: v.string(), responseId: v.id('sourceResponses'), studentId: v.id('students') },
+  handler: async (ctx, { token, responseId, studentId }) => {
+    await requireOutranks(ctx, token, 'director')
     const response = await ctx.db.get(responseId)
     if (!response) throw new Error('Response not found')
     const student = await ctx.db.get(studentId)
@@ -286,15 +293,17 @@ export const linkResponse = mutation({
 })
 
 export const ignoreResponse = mutation({
-  args: { responseId: v.id('sourceResponses') },
-  handler: async (ctx, { responseId }) => {
+  args: { token: v.string(), responseId: v.id('sourceResponses') },
+  handler: async (ctx, { token, responseId }) => {
+    await requireOutranks(ctx, token, 'director')
     await ctx.db.patch(responseId, { status: 'ignored' })
   },
 })
 
 export const reprocess = mutation({
-  args: { sourceId: v.id('dataSources') },
-  handler: async (ctx, { sourceId }) => {
+  args: { token: v.string(), sourceId: v.id('dataSources') },
+  handler: async (ctx, { token, sourceId }) => {
+    await requireOutranks(ctx, token, 'director')
     const source = await ctx.db.get(sourceId)
     if (!source) throw new Error('Data source not found')
     const rows = await ctx.db.query('sourceResponses').withIndex('by_source', (q) => q.eq('sourceId', sourceId)).collect()

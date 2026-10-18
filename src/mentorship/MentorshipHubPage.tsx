@@ -21,6 +21,7 @@ import {
 import { HubCoverage } from "@/hubs/HubCoverage";
 import { formatNumber, formatPercent, relativeTime } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const MENTOR_TONE: Record<MentorStatus, "accent" | "neutral" | "outline"> = {
@@ -30,6 +31,7 @@ const MENTOR_TONE: Record<MentorStatus, "accent" | "neutral" | "outline"> = {
 };
 
 export function MentorshipHubPage() {
+	const { token } = useActor();
 	const { data: summary } = useSuspenseQuery(
 		convexQuery(api.mentorship.hubSummary, {}),
 	);
@@ -176,6 +178,7 @@ export function MentorshipHubPage() {
 														onClick={() =>
 															assignMentor.mutate(
 																{
+																	token,
 																	requestId: request._id,
 																	mentorId: selectedMentorId as never,
 																},
@@ -312,6 +315,7 @@ export function MentorshipHubPage() {
 												disabled={setAssignmentStatus.isPending}
 												onClick={() =>
 													setAssignmentStatus.mutate({
+														token,
 														assignmentId: assignment._id,
 														status: "completed",
 													})

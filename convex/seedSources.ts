@@ -1,4 +1,4 @@
-import { internalMutation, action } from './_generated/server'
+import { internalAction, internalMutation } from './_generated/server'
 import { api, internal } from './_generated/api'
 import { DEFAULT_RULES } from './classification'
 import { DEMO_TEMPLATES } from './demoForms'
@@ -51,14 +51,17 @@ export const clearSources = internalMutation({
   },
 })
 
-export const seedSources = action({
+export const seedSources = internalAction({
   args: {},
   handler: async (ctx) => {
     await ctx.runMutation(internal.seedSources.clearSources, {})
     await ctx.runMutation(internal.seedSources.insertRules, {})
+    const token = await ctx.runMutation(internal.session.mintForSeed, { email: 'folake.adeyemi@pau.edu.ng' })
+    if (!token) throw new Error('Seed needs the Director of Student Affairs to exist first.')
     const created: string[] = []
     for (const template of DEMO_TEMPLATES) {
       const id = await ctx.runAction(api.forms.connectDemo, {
+        token,
         templateKey: template.key,
         count: DEMO_COUNTS[template.key] ?? 50,
       })

@@ -1,5 +1,5 @@
 import { v } from 'convex/values'
-import { mutation, query } from './_generated/server'
+import { internalMutation, mutation, query } from './_generated/server'
 import { STAFF_LAYER_RANK, staffLayer, supportUnit } from './constants'
 import type { StaffLayer } from './constants'
 import { audit, newExpiry, newToken, personaSignInEnabled } from './auth'
@@ -72,6 +72,35 @@ export const signIn = mutation({
 		})
 		return token
 	},
+})
+
+/**
+ * Used only by internal seed code, which has no signed in person behind it.
+ * It is not reachable from a client, and it refuses anyone below the
+ * director's office.
+ */
+export const mintForSeed = internalMutation({
+  args: { email: v.string() },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { email }) => {
+    const staff = await ctx.db
+      .query('staff')
+      .withIndex('by_email', (q) => q.eq('email', email))
+      .first()
+    if (!staff?.active) return null
+    if (STAFF_LAYER_RANK[staff.layer] < STAFF_LAYER_RANK.director) return null
+    const now = Date.now()
+    const token = newToken()
+    await ctx.db.insert('sessions', {
+      token,
+      staffId: staff._id,
+      via: 'seed',
+      createdAt: now,
+      lastSeenAt: now,
+      expiresAt: newExpiry(),
+    })
+    return token
+  },
 })
 
 export const signOut = mutation({

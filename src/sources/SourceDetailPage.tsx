@@ -39,6 +39,7 @@ import {
 import { formatCompact, formatPercent, relativeTime } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { DOMAIN_COLOR_VAR } from "@/lib/risk";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 interface RecentResponse {
@@ -217,6 +218,7 @@ export function SourceDetailPage() {
 }
 
 function SourceActions({ source }: { source: SourceDetail["source"] }) {
+	const { token } = useActor();
 	const sync = useMutation({ mutationFn: useConvexAction(api.forms.sync) });
 	const reprocess = useMutation({
 		mutationFn: useConvexMutation(api.dataSources.reprocess),
@@ -231,6 +233,7 @@ function SourceActions({ source }: { source: SourceDetail["source"] }) {
 			<Button
 				onClick={() =>
 					update.mutate({
+						token,
 						sourceId: source._id as never,
 						status: paused ? "connected" : "paused",
 					})
@@ -240,7 +243,9 @@ function SourceActions({ source }: { source: SourceDetail["source"] }) {
 				{paused ? "Resume" : "Pause"}
 			</Button>
 			<Button
-				onClick={() => reprocess.mutate({ sourceId: source._id as never })}
+				onClick={() =>
+					reprocess.mutate({ token, sourceId: source._id as never })
+				}
 				disabled={reprocess.isPending}
 			>
 				<ArrowsClockwise size={14} />
@@ -248,7 +253,7 @@ function SourceActions({ source }: { source: SourceDetail["source"] }) {
 			</Button>
 			<Button
 				variant="primary"
-				onClick={() => sync.mutate({ sourceId: source._id as never })}
+				onClick={() => sync.mutate({ token, sourceId: source._id as never })}
 				disabled={sync.isPending}
 			>
 				<ArrowsClockwise size={14} />
@@ -496,6 +501,7 @@ function ReviewQueue({ responses }: { responses: RecentResponse[] }) {
 }
 
 function ReviewRow({ response }: { response: RecentResponse }) {
+	const { token } = useActor();
 	const link = useMutation({
 		mutationFn: useConvexMutation(api.dataSources.linkResponse),
 	});
@@ -551,6 +557,7 @@ function ReviewRow({ response }: { response: RecentResponse }) {
 								type="button"
 								onClick={() =>
 									link.mutate({
+										token,
 										responseId: response._id as never,
 										studentId: student._id as never,
 									})
@@ -569,7 +576,9 @@ function ReviewRow({ response }: { response: RecentResponse }) {
 				<div className="flex justify-end">
 					<Button
 						variant="ghost"
-						onClick={() => ignore.mutate({ responseId: response._id as never })}
+						onClick={() =>
+							ignore.mutate({ token, responseId: response._id as never })
+						}
 					>
 						<EyeSlash size={13} />
 						Ignore

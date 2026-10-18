@@ -52,14 +52,15 @@ function resolveClientConfig(source: {
 }
 
 export const connectDemo = action({
-  args: { templateKey: v.string(), count: v.optional(v.number()), seed: v.optional(v.number()) },
-  handler: async (ctx, { templateKey, count, seed }): Promise<Id<'dataSources'>> => {
+  args: { token: v.string(), templateKey: v.string(), count: v.optional(v.number()), seed: v.optional(v.number()) },
+  handler: async (ctx, { token, templateKey, count, seed }): Promise<Id<'dataSources'>> => {
     const template = findTemplate(templateKey)
     if (!template) throw new Error(`Unknown demo template: ${templateKey}`)
     const total = count ?? 60
     const baseSeed = seed ?? 20261008
 
     const created: { id: Id<'dataSources'> } = await ctx.runMutation(api.dataSources.create, {
+      token,
       name: template.name,
       provider: template.provider,
       description: template.description,
@@ -104,8 +105,9 @@ export const connectDemo = action({
 })
 
 export const sync = action({
-  args: { sourceId: v.id('dataSources'), maxResponses: v.optional(v.number()) },
-  handler: async (ctx, { sourceId, maxResponses }) => {
+  args: { token: v.string(), sourceId: v.id('dataSources'), maxResponses: v.optional(v.number()) },
+  handler: async (ctx, { token, sourceId, maxResponses }) => {
+    await ctx.runMutation(internal.auth.requireOffice, { token, layer: 'director' })
     const source = await ctx.runQuery(api.dataSources.detail, { sourceId })
     if (!source) throw new Error('Data source not found')
     const runId = await ctx.runMutation(internal.ingest.startRun, { sourceId, trigger: 'manual' })
@@ -178,13 +180,14 @@ export const sync = action({
 })
 
 export const discoverForms = action({
-  args: { sourceId: v.id('dataSources') },
-  handler: async (ctx, { sourceId }) => {
+  args: { token: v.string(), sourceId: v.id('dataSources') },
+  handler: async (ctx, { token, sourceId }) => {
+    await ctx.runMutation(internal.auth.requireOffice, { token, layer: 'director' })
     const source = await ctx.runQuery(api.dataSources.detail, { sourceId })
     if (!source) throw new Error('Data source not found')
     const clientConfig = resolveClientConfig(source.source)
-    const token = await getAccessToken(clientConfig)
+    const accessToken = await getAccessToken(clientConfig)
     const { formId: _formId, ...ownerConfig } = clientConfig
-    return listForms(ownerConfig, token)
+    return listForms(ownerConfig, accessToken)
   },
 })

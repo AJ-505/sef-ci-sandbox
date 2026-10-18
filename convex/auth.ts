@@ -1,8 +1,10 @@
-import { ConvexError } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 import { RESTRICTED_CATEGORIES, NO_NOTE_CATEGORIES, STAFF_LAYER_RANK } from './constants'
 import type { LogCategory, NotificationKind, StaffLayer, SupportUnit } from './constants'
+import { staffLayer } from './constants'
+import { internalMutation } from './_generated/server'
 
 export type Actor = Doc<'staff'>
 
@@ -46,6 +48,12 @@ export async function actorFromToken(ctx: QueryCtx, token: string): Promise<Acto
 	if (!session) return null
 	const actor = await ctx.db.get(session.staffId)
 	return actor?.active ? actor : null
+}
+
+export async function requireOutranks(ctx: QueryCtx, token: string, layer: StaffLayer): Promise<Actor> {
+	const actor = await requireActor(ctx, token)
+	if (!outranks(actor, layer)) throw new ConvexError('Your office cannot do this.')
+	return actor
 }
 
 export function mayHandle(actor: Actor, alert: { layer: StaffLayer; assignedStaffId?: Id<'staff'> }) {
@@ -137,3 +145,12 @@ export async function notifyOffice(
 		if (member.active) await notify(ctx, member._id, message)
 	}
 }
+
+export const requireOffice = internalMutation({
+	args: { token: v.string(), layer: staffLayer },
+	returns: v.null(),
+	handler: async (ctx, { token, layer }) => {
+		await requireOutranks(ctx, token, layer)
+		return null
+	},
+})

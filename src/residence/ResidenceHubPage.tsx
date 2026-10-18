@@ -33,6 +33,7 @@ import {
 	relativeTime,
 } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const ANY = "all";
@@ -217,6 +218,7 @@ function HostelGrid({ hostels }: { hostels: HostelRow[] }) {
 }
 
 function IssuesPanel() {
+	const { token } = useActor();
 	const [status, setStatus] = useState(ANY);
 	const [type, setType] = useState(ANY);
 
@@ -255,6 +257,7 @@ function IssuesPanel() {
 				</div>
 				<Suspense fallback={<IssueSkeleton />}>
 					<IssueFeed
+						token={token}
 						status={status === ANY ? undefined : (status as HousingIssueStatus)}
 						type={type === ANY ? undefined : (type as HousingIssueType)}
 					/>
@@ -275,9 +278,11 @@ function IssueSkeleton() {
 }
 
 function IssueFeed({
+	token,
 	status,
 	type,
 }: {
+	token: string;
 	status?: HousingIssueStatus;
 	type?: HousingIssueType;
 }) {
@@ -351,6 +356,7 @@ function IssueFeed({
 									value={issue.status}
 									onChange={(value) =>
 										resolveIssue.mutate({
+											token,
 											issueId: issue._id,
 											status: value as HousingIssueStatus,
 										})

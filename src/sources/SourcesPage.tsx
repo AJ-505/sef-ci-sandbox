@@ -41,6 +41,7 @@ import {
 } from "@/design-system/ui";
 import { formatCompact, formatPercent, relativeTime } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const PROVIDER_ICON: Record<
@@ -286,6 +287,7 @@ const PROVIDER_ORDER: SourceProvider[] = [
 ];
 
 function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
+	const { token } = useActor();
 	const [provider, setProvider] = useState<SourceProvider>("power_automate");
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
@@ -318,6 +320,7 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 		if (!canSubmit) return;
 		create.mutate(
 			{
+				token,
 				name: name.trim(),
 				provider,
 				description:
@@ -490,7 +493,7 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 								variant="outline"
 								disabled={connectDemo.isPending}
 								onClick={() =>
-									connectDemo.mutate({ templateKey: template.key })
+									connectDemo.mutate({ token, templateKey: template.key })
 								}
 							>
 								<CloudArrowDown size={14} />

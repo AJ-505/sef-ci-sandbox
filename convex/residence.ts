@@ -1,6 +1,8 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
+import { ConvexError } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { audit, requireActor } from "./auth";
 import { housingIssueStatus, housingIssueType, severity } from "./constants";
 
 const RESIDENT_LIMIT = 200;
@@ -192,10 +194,15 @@ export const issues = query({
 
 export const resolveIssue = mutation({
 	args: {
+		token: v.string(),
 		issueId: v.id("housingIssues"),
 		status: housingIssueStatus,
 	},
-	handler: async (ctx, { issueId, status }) => {
+	handler: async (ctx, { token, issueId, status }) => {
+		const actor = await requireActor(ctx, token)
+		if (actor.layer === "officer" && actor.unit !== "residence_life") {
+			throw new ConvexError("Only Residence Life or the director's office can change a housing issue.");
+		}
 		await ctx.db.patch(issueId, {
 			status,
 			resolvedAt: status === "resolved" ? Date.now() : undefined,
@@ -205,6 +212,7 @@ export const resolveIssue = mutation({
 
 export const createIssue = mutation({
 	args: {
+		token: v.string(),
 		studentId: v.id("students"),
 		hostelId: v.id("hostels"),
 		type: housingIssueType,
@@ -213,7 +221,8 @@ export const createIssue = mutation({
 		detail: v.string(),
 	},
 	handler: async (ctx, args) => {
-		return await ctx.db.insert("housingIssues", {
+		const actor = await requireActor(ctx, args.token)
+		const id = await ctx.db.insert("housingIssues", {
 			studentId: args.studentId,
 			hostelId: args.hostelId,
 			type: args.type,
@@ -223,5 +232,14 @@ export const createIssue = mutation({
 			detail: args.detail,
 			reportedAt: Date.now(),
 		});
+		await audit(ctx, {
+			actorId: actor._id,
+			action: "housing_issue",
+			subject: "hostel",
+			subjectId: args.hostelId,
+			studentId: args.studentId,
+			detail: `${actor.fullName} reported ${args.title} for a resident.`,
+		});
+		return id;
 	},
 });

@@ -1,4 +1,5 @@
 import { v } from 'convex/values'
+import { requireOutranks } from './auth'
 import { mutation, query } from './_generated/server'
 import type { Id } from './_generated/dataModel'
 import { mentorshipRequestStatus } from './constants'
@@ -117,8 +118,9 @@ export const assignments = query({
 })
 
 export const assignMentor = mutation({
-  args: { requestId: v.id('mentorRequests'), mentorId: v.id('mentors') },
-  handler: async (ctx, { requestId, mentorId }) => {
+  args: { token: v.string(), requestId: v.id('mentorRequests'), mentorId: v.id('mentors') },
+  handler: async (ctx, { token, requestId, mentorId }) => {
+    await requireOutranks(ctx, token, 'director')
     const request = await ctx.db.get(requestId)
     if (!request) throw new Error('Mentor request not found')
     if (request.status !== 'pending') throw new Error('Mentor request is no longer open')
@@ -152,8 +154,9 @@ export const assignMentor = mutation({
 })
 
 export const setAssignmentStatus = mutation({
-  args: { assignmentId: v.id('mentorAssignments'), status: mentorshipRequestStatus },
-  handler: async (ctx, { assignmentId, status }) => {
+  args: { token: v.string(), assignmentId: v.id('mentorAssignments'), status: mentorshipRequestStatus },
+  handler: async (ctx, { token, assignmentId, status }) => {
+    await requireOutranks(ctx, token, 'director')
     const assignment = await ctx.db.get(assignmentId)
     if (!assignment) throw new Error('Assignment not found')
 
