@@ -15,16 +15,18 @@ import {
 import { relativeTime } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { DOMAIN_COLOR_VAR, TOUCHPOINT_GROUP } from "@/lib/risk";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 export function TouchpointPage() {
+	const { token } = useActor();
 	const { source: sourceParam } = useParams({ from: "/touchpoints/$source" });
 	const source = sourceParam as TouchpointKey;
 	const { data } = useSuspenseQuery(
-		convexQuery(api.analytics.touchpointDetail, { source }),
+		convexQuery(api.analytics.touchpointDetail, { token, source }),
 	);
 	const { data: stats } = useSuspenseQuery(
-		convexQuery(api.analytics.touchpointStats, {}),
+		convexQuery(api.analytics.touchpointStats, { token }),
 	);
 
 	const stat = stats.find((row) => row.source === source);

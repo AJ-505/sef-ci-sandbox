@@ -12,23 +12,25 @@ import { cx, Panel, PanelBody, PanelHeader } from "@/design-system/ui";
 import { formatCompact, formatDecimal, formatPercent } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { DOMAIN_COLOR_VAR, RISK_COLOR_VAR, UNIT_COLOR_VAR } from "@/lib/risk";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 export function AnalyticsPage() {
+	const { token } = useActor();
 	const { data: overview } = useSuspenseQuery(
-		convexQuery(api.analytics.overview, {}),
+		convexQuery(api.analytics.overview, { token }),
 	);
 	const { data: trend } = useSuspenseQuery(
-		convexQuery(api.analytics.signalTrend, { months: 12 }),
+		convexQuery(api.analytics.signalTrend, { token, months: 12 }),
 	);
 	const { data: riskMix } = useSuspenseQuery(
-		convexQuery(api.analytics.riskDistribution, {}),
+		convexQuery(api.analytics.riskDistribution, { token }),
 	);
 	const { data: pipeline } = useSuspenseQuery(
-		convexQuery(api.analytics.supportPipeline, {}),
+		convexQuery(api.analytics.supportPipeline, { token }),
 	);
 	const { data: schools } = useSuspenseQuery(
-		convexQuery(api.analytics.schoolBreakdown, {}),
+		convexQuery(api.analytics.schoolBreakdown, { token }),
 	);
 
 	const domainTotals = trend.reduce<Record<string, number>>((acc, point) => {

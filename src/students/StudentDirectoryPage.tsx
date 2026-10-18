@@ -19,16 +19,18 @@ import {
 } from "@/design-system/ui";
 import { formatDecimal } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const ANY = "all";
 
 export function StudentDirectoryPage() {
+	const { token } = useActor();
 	const { data: facets } = useSuspenseQuery(
-		convexQuery(api.analytics.facets, {}),
+		convexQuery(api.analytics.facets, { token }),
 	);
 	const { data: summary } = useSuspenseQuery(
-		convexQuery(api.analytics.directorySummary, {}),
+		convexQuery(api.analytics.directorySummary, { token }),
 	);
 	const { school: schoolParam } = useSearch({ from: "/students/" });
 
@@ -48,7 +50,7 @@ export function StudentDirectoryPage() {
 	);
 
 	const { data: students, isPending } = useQuery(
-		convexQuery(api.analytics.studentDirectory, filters),
+		convexQuery(api.analytics.studentDirectory, { ...filters, token }),
 	);
 
 	const schoolOptions = [

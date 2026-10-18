@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { query } from './_generated/server'
 import type { QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { redactDetail, requireActor } from './auth'
+import { mayReveal, redactDetail, requireActor } from './auth'
 import { supportUnit, touchpointKey, RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUPPORT_UNITS, TOUCHPOINT_KEYS } from './constants'
 
 const DAY = 86_400_000
@@ -68,8 +68,9 @@ async function riskByStudent(ctx: { db: any }): Promise<Map<Id<'students'>, Leve
 }
 
 export const overview = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireActor(ctx, token)
     const now = Date.now()
     const students = await ctx.db.query('students').collect()
     const alerts = await openAlerts(ctx)
@@ -131,8 +132,9 @@ export const overview = query({
 })
 
 export const schoolBreakdown = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireActor(ctx, token)
     const students = await ctx.db.query('students').collect()
     const alerts = await openAlerts(ctx)
     const risk = await riskByStudent(ctx)
@@ -170,8 +172,9 @@ export const schoolBreakdown = query({
 })
 
 export const touchpointStats = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireActor(ctx, token)
     const now = Date.now()
     return Promise.all(
       TOUCHPOINT_KEYS.map(async (source) => {
@@ -198,8 +201,9 @@ export const touchpointStats = query({
 })
 
 export const signalTrend = query({
-  args: { months: v.optional(v.number()) },
-  handler: async (ctx, { months }) => {
+  args: { token: v.string(), months: v.optional(v.number()) },
+  handler: async (ctx, { token, months }) => {
+    await requireActor(ctx, token)
     const span = months ?? 12
     const now = Date.now()
     const buckets = new Map<string, Record<string, number>>()
@@ -239,8 +243,9 @@ export const signalTrend = query({
 })
 
 export const riskDistribution = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireActor(ctx, token)
     return Promise.all(
       RISK_TYPES.map(async (type) => {
         const rows = await ctx.db
@@ -262,8 +267,9 @@ export const riskDistribution = query({
 })
 
 export const alertFeed = query({
-  args: { limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
-  handler: async (ctx, { limit, unit, status }) => {
+  args: { token: v.string(), limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
+  handler: async (ctx, { token, limit, unit, status }) => {
+    await requireActor(ctx, token)
     const page = limit ?? 40
     let alerts: Doc<'alerts'>[]
     if (status) {
@@ -324,8 +330,9 @@ export const alertFeed = query({
 })
 
 export const supportActionFeed = query({
-  args: { limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
-  handler: async (ctx, { limit, unit, status }) => {
+  args: { token: v.string(), limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
+  handler: async (ctx, { token, limit, unit, status }) => {
+    await requireActor(ctx, token)
     const page = limit ?? 60
     let actions: Doc<'supportActions'>[]
     if (status) {
@@ -363,8 +370,9 @@ export const supportActionFeed = query({
 })
 
 export const supportPipeline = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireActor(ctx, token)
     return Promise.all(
       SUPPORT_UNITS.map(async (unit) => {
         const actions = await ctx.db.query('supportActions').withIndex('by_unit', (q) => q.eq('unit', unit)).collect()
@@ -382,8 +390,9 @@ export const supportPipeline = query({
 })
 
 export const topRiskStudents = query({
-  args: { limit: v.optional(v.number()) },
-  handler: async (ctx, { limit }) => {
+  args: { token: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, { token, limit }) => {
+    await requireActor(ctx, token)
     const students = await ctx.db.query('students').collect()
     const indicators = await ctx.db
       .query('riskIndicators')
@@ -431,12 +440,14 @@ export const topRiskStudents = query({
 
 export const studentDirectory = query({
   args: {
+    token: v.string(),
     search: v.optional(v.string()),
     school: v.optional(v.string()),
     status: v.optional(v.string()),
     riskLevel: v.optional(v.string()),
   },
-  handler: async (ctx, { search, school, status, riskLevel }) => {
+  handler: async (ctx, { token, search, school, status, riskLevel }) => {
+    await requireActor(ctx, token)
     let students: Doc<'students'>[]
     if (school) {
       students = await ctx.db.query('students').withIndex('by_school', (q) => q.eq('school', school)).collect()
@@ -486,8 +497,9 @@ export const studentDirectory = query({
 })
 
 export const facets = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireActor(ctx, token)
     const students = await ctx.db.query('students').collect()
     return {
       schools: [...new Set(students.map((student) => student.school))].sort(),
@@ -499,8 +511,9 @@ export const facets = query({
 })
 
 export const studentProfile = query({
-  args: { studentId: v.id('students') },
-  handler: async (ctx, { studentId }) => {
+  args: { token: v.string(), studentId: v.id('students') },
+  handler: async (ctx, { token, studentId }) => {
+    const actor = await requireActor(ctx, token)
     const student = await ctx.db.get(studentId)
     if (!student) return null
 
@@ -518,10 +531,17 @@ export const studentProfile = query({
       domainCounts[signal.domain] = (domainCounts[signal.domain] ?? 0) + 1
     }
 
-    const visibleSignals = signals.map((signal) => {
-      const kept = redactDetail(signal.detail, signal.visibility)
-      return { ...signal, detail: kept.detail, redacted: kept.redacted }
-    })
+    const visibleSignals = await Promise.all(
+      signals.map(async (signal) => {
+        const kept = redactDetail(signal.detail, signal.visibility)
+        let revealable = false
+        if (kept.redacted && signal.logId) {
+          const log = await ctx.db.get(signal.logId)
+          if (log) revealable = mayReveal(actor, log.unit)
+        }
+        return { ...signal, detail: kept.detail, redacted: kept.redacted, revealable }
+      }),
+    )
 
     return {
       student,
@@ -583,8 +603,9 @@ export const touchpointCoverage = query({
 })
 
 export const directorySummary = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireActor(ctx, token)
     const students = await ctx.db.query('students').collect()
     const risk = await riskByStudent(ctx)
     const counts = { low: 0, medium: 0, high: 0, critical: 0 }
@@ -597,8 +618,9 @@ export const directorySummary = query({
 })
 
 export const touchpointDetail = query({
-  args: { source: touchpointKey, limit: v.optional(v.number()) },
-  handler: async (ctx, { source, limit }) => {
+  args: { token: v.string(), source: touchpointKey, limit: v.optional(v.number()) },
+  handler: async (ctx, { token, source, limit }) => {
+    const actor = await requireActor(ctx, token)
     const recent = await ctx.db
       .query('signals')
       .withIndex('by_source_occurred', (q) => q.eq('source', source))
@@ -615,16 +637,24 @@ export const touchpointDetail = query({
     for (const signal of recent) counts[signal.severity] += 1
     return {
       source,
-      recent: recent.map((signal) => {
-        const kept = redactDetail(signal.detail, signal.visibility)
-        return {
-          ...signal,
-          detail: kept.detail,
-          redacted: kept.redacted,
-          studentName: students.get(signal.studentId)?.fullName ?? 'Unknown',
-          studentNumber: students.get(signal.studentId)?.studentNumber ?? '',
-        }
-      }),
+      recent: await Promise.all(
+        recent.map(async (signal) => {
+          const kept = redactDetail(signal.detail, signal.visibility)
+          let revealable = false
+          if (kept.redacted && signal.logId) {
+            const log = await ctx.db.get(signal.logId)
+            if (log) revealable = mayReveal(actor, log.unit)
+          }
+          return {
+            ...signal,
+            detail: kept.detail,
+            redacted: kept.redacted,
+            revealable,
+            studentName: students.get(signal.studentId)?.fullName ?? 'Unknown',
+            studentNumber: students.get(signal.studentId)?.studentNumber ?? '',
+          }
+        }),
+      ),
       counts,
     }
   },

@@ -59,8 +59,10 @@ const DOMAIN_ICON: Record<
 
 export function StudentProfilePage() {
 	const { studentId } = useParams({ from: "/students/$studentId" });
+	const { token } = useActor();
 	const { data: profile } = useSuspenseQuery(
 		convexQuery(api.analytics.studentProfile, {
+			token,
 			studentId: studentId as never,
 		}),
 	);
@@ -223,6 +225,7 @@ export function StudentProfilePage() {
 															<RedactedNote
 																studentName={student.fullName}
 																logId={signal.logId}
+																revealable={signal.revealable}
 															/>
 														) : (
 															<p className="text-xs text-muted">
@@ -347,9 +350,11 @@ export function StudentProfilePage() {
 function RedactedNote({
 	studentName,
 	logId,
+	revealable,
 }: {
 	studentName: string;
 	logId: string | undefined;
+	revealable: boolean;
 }) {
 	const { token } = useActor();
 	const [open, setOpen] = useState(false);
@@ -370,12 +375,12 @@ function RedactedNote({
 		);
 	}
 
-	if (!logId || !open) {
+	if (!logId || !revealable || !open) {
 		return (
 			<p className="flex flex-wrap items-center gap-2 text-xs text-muted">
 				<LockKey size={12} />
 				This is a restricted record. The text is hidden.
-				{logId ? (
+				{logId && revealable ? (
 					<button
 						type="button"
 						className="font-medium text-accent hover:underline"

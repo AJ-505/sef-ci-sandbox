@@ -5,6 +5,7 @@ import { cx, Panel, PanelBody } from "@/design-system/ui";
 import { formatDecimal, formatPercent } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { RISK_TEXT } from "@/lib/risk";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 function band(rate: number): Severity {
@@ -15,8 +16,9 @@ function band(rate: number): Severity {
 }
 
 export function SchoolsPage() {
+	const { token } = useActor();
 	const { data: schools } = useSuspenseQuery(
-		convexQuery(api.analytics.schoolBreakdown, {}),
+		convexQuery(api.analytics.schoolBreakdown, { token }),
 	);
 	const totalStudents = schools.reduce((sum, row) => sum + row.students, 0);
 	const totalAtRisk = schools.reduce((sum, row) => sum + row.atRisk, 0);

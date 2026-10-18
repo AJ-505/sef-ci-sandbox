@@ -14,19 +14,22 @@ import {
 import { formatDate } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { UNIT_COLOR_VAR } from "@/lib/risk";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const ANY = "all";
 
 export function SupportPage() {
+	const { token } = useActor();
 	const { data: pipeline } = useSuspenseQuery(
-		convexQuery(api.analytics.supportPipeline, {}),
+		convexQuery(api.analytics.supportPipeline, { token }),
 	);
 	const [unit, setUnit] = useState(ANY);
 	const [status, setStatus] = useState(ANY);
 
 	const { data: actions, isPending } = useQuery(
 		convexQuery(api.analytics.supportActionFeed, {
+			token,
 			limit: 80,
 			unit: unit === ANY ? undefined : (unit as never),
 			status: status === ANY ? undefined : status,

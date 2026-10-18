@@ -227,8 +227,9 @@ function WhereIssuesAre({ open }: { open: Array<Issue> }) {
 }
 
 function RaisedLately() {
+	const { token } = useActor();
 	const { data: trend } = useSuspenseQuery(
-		convexQuery(api.analytics.signalTrend, { months: 6 }),
+		convexQuery(api.analytics.signalTrend, { token, months: 6 }),
 	);
 
 	return (

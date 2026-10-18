@@ -6,14 +6,16 @@ import { Badge, Panel, PanelBody } from "@/design-system/ui";
 import { formatCompact, relativeTime } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { DOMAIN_COLOR_VAR, TOUCHPOINT_GROUP } from "@/lib/risk";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 export function TouchpointsPage() {
+	const { token } = useActor();
 	const { data: stats } = useSuspenseQuery(
-		convexQuery(api.analytics.touchpointStats, {}),
+		convexQuery(api.analytics.touchpointStats, { token }),
 	);
 	const { data: overview } = useSuspenseQuery(
-		convexQuery(api.analytics.overview, {}),
+		convexQuery(api.analytics.overview, { token }),
 	);
 
 	const totalSignals = stats.reduce((sum, row) => sum + row.count, 0);
