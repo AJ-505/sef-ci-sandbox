@@ -1,9 +1,9 @@
-import { Printer } from "@phosphor-icons/react";
+import { DownloadSimple, Printer } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
 import { Button, Panel, PanelBody, Select } from "@/design-system/ui";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { officeMonthStart } from "@/lib/time";
 import { PageBody, PageHeader } from "@/shell/AppShell";
@@ -34,6 +34,10 @@ export function ReportsPage() {
 		...convexQuery(api.reports.periodSummary, range),
 		placeholderData: keepPreviousData,
 	});
+	const { data: coverage } = useQuery({
+		...convexQuery(api.reports.coverage, range),
+		placeholderData: keepPreviousData,
+	});
 
 	return (
 		<>
@@ -55,7 +59,16 @@ export function ReportsPage() {
 						<span className="text-xs text-muted">
 							{formatDate(range.from)} to {formatDate(range.to)}
 						</span>
-						<div className="ml-auto">
+						<div className="ml-auto flex items-center gap-2">
+							<Button
+								variant="outline"
+								size="md"
+								onClick={() => downloadCoverageCsv(coverage, range)}
+								disabled={!coverage}
+							>
+								<DownloadSimple size={15} />
+								Download coverage (CSV)
+							</Button>
 							<Button
 								variant="outline"
 								size="md"
@@ -122,6 +135,114 @@ export function ReportsPage() {
 									empty="No issues were raised in this period."
 								/>
 							</div>
+
+							{coverage ? (
+								<div className="mt-8">
+									<h3 className="text-sm font-semibold text-ink">
+										Who we reached, by school and year
+									</h3>
+									<p className="mt-1 max-w-3xl text-xs text-muted">
+										A school with little or no contact is not calm. It is
+										unwatched. Read the coverage column first, then the numbers
+										beside it.
+									</p>
+									<div className="mt-3 overflow-x-auto">
+										<table className="w-full min-w-[38rem] text-left text-sm">
+											<thead>
+												<tr className="border-b border-border text-[11px] tracking-wide text-muted uppercase">
+													<th className="py-2 pr-3 font-medium">School</th>
+													<th className="py-2 pr-3 font-medium">Year</th>
+													<th className="py-2 pr-3 text-right font-medium">
+														Enrolled
+													</th>
+													<th className="py-2 pr-3 text-right font-medium">
+														Seen
+													</th>
+													<th className="py-2 pr-3 text-right font-medium">
+														Coverage
+													</th>
+													<th className="py-2 pr-3 text-right font-medium">
+														Open concerns
+													</th>
+													<th className="py-2 text-right font-medium">
+														High risk
+													</th>
+												</tr>
+											</thead>
+											<tbody>
+												{coverage.rows.map((row) => (
+													<tr
+														key={`${row.school}-${row.year}`}
+														className="border-b border-border/60"
+													>
+														<td className="py-2 pr-3 text-ink-soft">
+															{row.school}
+														</td>
+														<td className="py-2 pr-3 text-muted">
+															Year {row.year}
+														</td>
+														<td className="numeric py-2 pr-3 text-right text-ink-soft">
+															{formatNumber(row.enrolled)}
+														</td>
+														<td className="numeric py-2 pr-3 text-right text-ink-soft">
+															{formatNumber(row.reached)}
+														</td>
+														<td className="numeric py-2 pr-3 text-right">
+															<span
+																className={
+																	share(row) < 0.5
+																		? "font-semibold text-risk-critical"
+																		: "font-semibold text-ink"
+																}
+															>
+																{formatPercent(share(row))}
+															</span>
+														</td>
+														<td className="numeric py-2 pr-3 text-right text-ink-soft">
+															{formatNumber(row.openConcerns)}
+														</td>
+														<td className="numeric py-2 text-right text-ink-soft">
+															{formatNumber(row.highRisk)}
+														</td>
+													</tr>
+												))}
+											</tbody>
+											<tfoot>
+												<tr className="text-ink">
+													<td className="py-2 pr-3 font-semibold">
+														All schools
+													</td>
+													<td className="py-2 pr-3" />
+													<td className="numeric py-2 pr-3 text-right font-semibold">
+														{formatNumber(coverage.totals.enrolled)}
+													</td>
+													<td className="numeric py-2 pr-3 text-right font-semibold">
+														{formatNumber(coverage.totals.reached)}
+													</td>
+													<td className="numeric py-2 pr-3 text-right font-semibold">
+														{formatPercent(
+															coverage.totals.enrolled
+																? coverage.totals.reached /
+																		coverage.totals.enrolled
+																: 0,
+														)}
+													</td>
+													<td className="numeric py-2 pr-3 text-right font-semibold">
+														{formatNumber(coverage.totals.openConcerns)}
+													</td>
+													<td className="numeric py-2 text-right font-semibold">
+														{formatNumber(coverage.totals.highRisk)}
+													</td>
+												</tr>
+											</tfoot>
+										</table>
+									</div>
+									<p className="mt-2 text-[11px] text-muted">
+										Built from {formatNumber(coverage.scanned)} records in this
+										period.
+									</p>
+								</div>
+							) : null}
 						</PanelBody>
 					</Panel>
 				) : (
@@ -173,4 +294,82 @@ function Ranked({
 			)}
 		</div>
 	);
+}
+
+function share(row: { enrolled: number; reached: number }) {
+	return row.enrolled ? row.reached / row.enrolled : 0;
+}
+
+type Coverage = {
+	rows: Array<{
+		school: string;
+		year: number;
+		enrolled: number;
+		reached: number;
+		openConcerns: number;
+		highRisk: number;
+	}>;
+	totals: {
+		enrolled: number;
+		reached: number;
+		openConcerns: number;
+		highRisk: number;
+	};
+	scanned: number;
+};
+
+function csvCell(value: string | number) {
+	const text = String(value);
+	return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function downloadCoverageCsv(
+	coverage: Coverage | undefined,
+	range: { from: number; to: number },
+) {
+	if (!coverage) return;
+	const lines = [
+		[
+			"School",
+			"Year",
+			"Enrolled",
+			"Seen",
+			"Coverage",
+			"Open concerns",
+			"High risk",
+		].join(","),
+		...coverage.rows.map((row) =>
+			[
+				csvCell(row.school),
+				row.year,
+				row.enrolled,
+				row.reached,
+				(share(row) * 100).toFixed(1) + "%",
+				row.openConcerns,
+				row.highRisk,
+			].join(","),
+		),
+		[
+			csvCell("All schools"),
+			"",
+			coverage.totals.enrolled,
+			coverage.totals.reached,
+			(
+				(coverage.totals.enrolled
+					? coverage.totals.reached / coverage.totals.enrolled
+					: 0) * 100
+			).toFixed(1) + "%",
+			coverage.totals.openConcerns,
+			coverage.totals.highRisk,
+		].join(","),
+	];
+	const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+	const url = URL.createObjectURL(blob);
+	const anchor = document.createElement("a");
+	anchor.href = url;
+	anchor.download = `coverage-${new Date(range.from).toISOString().slice(0, 10)}-to-${new Date(range.to).toISOString().slice(0, 10)}.csv`;
+	document.body.appendChild(anchor);
+	anchor.click();
+	document.body.removeChild(anchor);
+	URL.revokeObjectURL(url);
 }

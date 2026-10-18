@@ -29,6 +29,7 @@ import type * as seedDesks from "../seedDesks.js";
 import type * as seedSources from "../seedSources.js";
 import type * as session from "../session.js";
 import type * as studentLife from "../studentLife.js";
+import type * as tmpcheck from "../tmpcheck.js";
 
 import type {
   ApiFromModules,
@@ -58,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   seedSources: typeof seedSources;
   session: typeof session;
   studentLife: typeof studentLife;
+  tmpcheck: typeof tmpcheck;
 }>;
 
 /**
