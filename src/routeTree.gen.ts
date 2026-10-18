@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as AssignmentRouteImport } from './routes/assignment'
+import { Route as LogRouteImport } from './routes/log'
 import { Route as MentorshipRouteImport } from './routes/mentorship'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResidenceRouteImport } from './routes/residence'
@@ -46,6 +47,11 @@ const AnalyticsRoute = AnalyticsRouteImport.update({
 const AssignmentRoute = AssignmentRouteImport.update({
   id: '/assignment',
   path: '/assignment',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LogRoute = LogRouteImport.update({
+  id: '/log',
+  path: '/log',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MentorshipRoute = MentorshipRouteImport.update({
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
   '/assignment': typeof AssignmentRoute
+  '/log': typeof LogRoute
   '/mentorship': typeof MentorshipRoute
   '/reports': typeof ReportsRoute
   '/residence': typeof ResidenceRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
   '/assignment': typeof AssignmentRoute
+  '/log': typeof LogRoute
   '/mentorship': typeof MentorshipRoute
   '/reports': typeof ReportsRoute
   '/residence': typeof ResidenceRoute
@@ -165,6 +173,7 @@ export interface FileRoutesById {
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
   '/assignment': typeof AssignmentRoute
+  '/log': typeof LogRoute
   '/mentorship': typeof MentorshipRoute
   '/reports': typeof ReportsRoute
   '/residence': typeof ResidenceRoute
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/analytics'
     | '/assignment'
+    | '/log'
     | '/mentorship'
     | '/reports'
     | '/residence'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/analytics'
     | '/assignment'
+    | '/log'
     | '/mentorship'
     | '/reports'
     | '/residence'
@@ -227,6 +238,7 @@ export interface FileRouteTypes {
     | '/alerts'
     | '/analytics'
     | '/assignment'
+    | '/log'
     | '/mentorship'
     | '/reports'
     | '/residence'
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   AlertsRoute: typeof AlertsRoute
   AnalyticsRoute: typeof AnalyticsRoute
   AssignmentRoute: typeof AssignmentRoute
+  LogRoute: typeof LogRoute
   MentorshipRoute: typeof MentorshipRoute
   ReportsRoute: typeof ReportsRoute
   ResidenceRoute: typeof ResidenceRoute
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       path: '/assignment'
       fullPath: '/assignment'
       preLoaderRoute: typeof AssignmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/log': {
+      id: '/log'
+      path: '/log'
+      fullPath: '/log'
+      preLoaderRoute: typeof LogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mentorship': {
@@ -400,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   AlertsRoute: AlertsRoute,
   AnalyticsRoute: AnalyticsRoute,
   AssignmentRoute: AssignmentRoute,
+  LogRoute: LogRoute,
   MentorshipRoute: MentorshipRoute,
   ReportsRoute: ReportsRoute,
   ResidenceRoute: ResidenceRoute,

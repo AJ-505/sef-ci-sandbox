@@ -4,7 +4,7 @@ import { UNIT_LABELS } from "@convex/constants";
 import { Link } from "@tanstack/react-router";
 import type { FunctionReturnType } from "convex/server";
 import { Avatar, cx, RiskBadge } from "@/design-system/ui";
-import type { Staff } from "@/lib/viewer";
+import type { Staff } from "@/lib/session";
 
 const DAY = 86_400_000;
 
@@ -29,15 +29,17 @@ const LAYER_RANK: Record<StaffLayer, number> = {
 	vc: 2,
 };
 
-export function canHandle(viewer: Staff, issue: Issue) {
-	if (viewer.layer === "officer") return issue.staffId === viewer._id;
-	return LAYER_RANK[viewer.layer] >= LAYER_RANK[issue.layer];
+export type Viewer = { _id: string; layer: StaffLayer };
+
+export function canHandle(actor: Viewer, issue: Issue) {
+	if (actor.layer === "officer") return issue.staffId === actor._id;
+	return LAYER_RANK[actor.layer] >= LAYER_RANK[issue.layer];
 }
 
-export function canAssignTo(viewer: Staff, member: Staff) {
+export function canAssignTo(actor: Viewer, member: Staff) {
 	return (
-		viewer.layer !== "officer" &&
-		LAYER_RANK[member.layer] <= LAYER_RANK[viewer.layer]
+		actor.layer !== "officer" &&
+		LAYER_RANK[member.layer] <= LAYER_RANK[actor.layer]
 	);
 }
 

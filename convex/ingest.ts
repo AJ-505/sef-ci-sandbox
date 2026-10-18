@@ -1,9 +1,9 @@
 import { v } from 'convex/values'
 import { internalMutation, internalQuery } from './_generated/server'
 import type { MutationCtx } from './_generated/server'
-import type { Doc, Id } from './_generated/dataModel'
-import type { Severity } from './constants'
+import type { Doc } from './_generated/dataModel'
 import { classify, resolveIdentity } from './classification'
+import { upsertIndicator } from './indicators'
 import { raiseIssue } from './issues'
 import type { ClassifyContext, FieldMapping, RawAnswer } from './classification'
 
@@ -15,9 +15,6 @@ const incomingResponse = v.object({
   responderName: v.optional(v.string()),
   raw: v.optional(v.any()),
 })
-
-const SCORE_BY_SEVERITY: Record<Severity, number> = { low: 20, medium: 45, high: 70, critical: 90 }
-const RANK_BY_SEVERITY: Record<Severity, number> = { low: 0, medium: 1, high: 2, critical: 3 }
 
 interface IncomingResponse {
   externalId: string
@@ -54,42 +51,6 @@ async function matchStudent(
     if (student) return student
   }
   return null
-}
-
-async function upsertIndicator(
-  ctx: MutationCtx,
-  studentId: Id<'students'>,
-  riskType: NonNullable<ReturnType<typeof classify>['risk']>,
-  severity: Severity,
-  rationale: string,
-  detectedAt: number,
-): Promise<Id<'riskIndicators'>> {
-  const existing = await ctx.db
-    .query('riskIndicators')
-    .withIndex('by_student', (q) => q.eq('studentId', studentId))
-    .collect()
-  const current = existing.find((indicator) => indicator.active && indicator.type === riskType)
-  const score = SCORE_BY_SEVERITY[severity]
-  if (current) {
-    const level = RANK_BY_SEVERITY[severity] > RANK_BY_SEVERITY[current.level] ? severity : current.level
-    await ctx.db.patch(current._id, {
-      level,
-      score: Math.max(current.score, score),
-      rationale,
-      detectedAt,
-      active: true,
-    })
-    return current._id
-  }
-  return await ctx.db.insert('riskIndicators', {
-    studentId,
-    type: riskType,
-    level: severity,
-    score,
-    rationale,
-    detectedAt,
-    active: true,
-  })
 }
 
 async function publishResponses(

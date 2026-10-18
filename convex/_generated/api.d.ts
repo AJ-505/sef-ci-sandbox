@@ -9,12 +9,15 @@
  */
 
 import type * as analytics from "../analytics.js";
+import type * as auth from "../auth.js";
+import type * as capture from "../capture.js";
 import type * as classification from "../classification.js";
 import type * as constants from "../constants.js";
 import type * as dataSources from "../dataSources.js";
 import type * as demoForms from "../demoForms.js";
 import type * as forms from "../forms.js";
 import type * as http from "../http.js";
+import type * as indicators from "../indicators.js";
 import type * as ingest from "../ingest.js";
 import type * as issues from "../issues.js";
 import type * as mentorship from "../mentorship.js";
@@ -23,6 +26,7 @@ import type * as residence from "../residence.js";
 import type * as seed from "../seed.js";
 import type * as seedDesks from "../seedDesks.js";
 import type * as seedSources from "../seedSources.js";
+import type * as session from "../session.js";
 import type * as studentLife from "../studentLife.js";
 
 import type {
@@ -33,12 +37,15 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   analytics: typeof analytics;
+  auth: typeof auth;
+  capture: typeof capture;
   classification: typeof classification;
   constants: typeof constants;
   dataSources: typeof dataSources;
   demoForms: typeof demoForms;
   forms: typeof forms;
   http: typeof http;
+  indicators: typeof indicators;
   ingest: typeof ingest;
   issues: typeof issues;
   mentorship: typeof mentorship;
@@ -47,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   seed: typeof seed;
   seedDesks: typeof seedDesks;
   seedSources: typeof seedSources;
+  session: typeof session;
   studentLife: typeof studentLife;
 }>;
 

@@ -14,7 +14,7 @@ import {
 } from "@/design-system/ui";
 import { formatDate } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
-import { type Staff, useViewer } from "@/lib/viewer";
+import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 import {
 	DESK_LABELS,
@@ -24,6 +24,7 @@ import {
 	isLate,
 	minuteNow,
 	SEVERITY_WORDS,
+	type Viewer,
 } from "./parts";
 
 const VIEWS = [
@@ -48,20 +49,20 @@ export function parseIssueSearch(search: Record<string, unknown>): IssueSearch {
 	return { view, level };
 }
 
-function viewLabel(view: View, viewer: Staff) {
+function viewLabel(view: View, actor: Viewer) {
 	if (view === "mine")
-		return viewer.layer === "officer" ? "My issues" : "My office";
+		return actor.layer === "officer" ? "My issues" : "My office";
 	if (view === "all") return "All open";
 	if (view === "late") return "Late";
 	if (view === "solved") return "Solved";
 	return DESK_LABELS[view];
 }
 
-function matches(issue: Issue, view: View, viewer: Staff, now: number) {
+function matches(issue: Issue, view: View, actor: Viewer, now: number) {
 	if (view === "mine")
-		return viewer.layer === "officer"
-			? issue.staffId === viewer._id
-			: issue.layer === viewer.layer;
+		return actor.layer === "officer"
+			? issue.staffId === actor._id
+			: issue.layer === actor.layer;
 	if (view === "late") return isLate(issue, now);
 	if (view === "vc" || view === "director" || view === "officer")
 		return issue.layer === view;
@@ -71,7 +72,7 @@ function matches(issue: Issue, view: View, viewer: Staff, now: number) {
 export function IssuesPage() {
 	const { view = "mine", level = "all" } = useSearch({ from: "/issues/" });
 	const navigate = useNavigate();
-	const { viewer } = useViewer();
+	const { actor } = useActor();
 	const [text, setText] = useState("");
 	const query = useDeferredValue(text.trim().toLowerCase());
 	const now = minuteNow();
@@ -84,7 +85,7 @@ export function IssuesPage() {
 	const pool = view === "solved" ? solved : open;
 	const rows = pool.filter(
 		(issue) =>
-			matches(issue, view, viewer, now) &&
+			matches(issue, view, actor, now) &&
 			(level === "all" || issue.severity === level) &&
 			(!query ||
 				issue.studentName.toLowerCase().includes(query) ||
@@ -96,7 +97,7 @@ export function IssuesPage() {
 			each,
 			each === "solved"
 				? solved.length
-				: open.filter((issue) => matches(issue, each, viewer, now)).length,
+				: open.filter((issue) => matches(issue, each, actor, now)).length,
 		]),
 	) as Record<View, number>;
 
@@ -125,7 +126,7 @@ export function IssuesPage() {
 									: "border-border bg-panel text-ink-soft hover:border-border-strong hover:text-ink",
 							)}
 						>
-							{viewLabel(each, viewer)}
+							{viewLabel(each, actor)}
 							<span
 								className={cx(
 									"numeric rounded px-1 text-[11px]",

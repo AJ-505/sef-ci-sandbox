@@ -9,7 +9,9 @@ import {
 	List,
 	Megaphone,
 	Moon,
+	NotePencil,
 	PlugsConnected,
+	SignOut,
 	SquaresFour,
 	Sun,
 	Tray,
@@ -20,13 +22,14 @@ import {
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Button, cx, Select } from "@/design-system/ui";
+import { Avatar, Button, cx } from "@/design-system/ui";
 import { api, convexQuery } from "@/lib/queries";
+import { useActor } from "@/lib/session";
 import { useTheme } from "@/lib/theme";
-import { useViewer } from "@/lib/viewer";
 
 const MAIN_NAV = [
 	{ to: "/", label: "Home", icon: SquaresFour },
+	{ to: "/log", label: "Record", icon: NotePencil },
 	{ to: "/issues", label: "Issues", icon: Tray },
 	{ to: "/assignment", label: "Assign work", icon: ClipboardText },
 	{ to: "/reports", label: "Reports", icon: FileText },
@@ -157,12 +160,12 @@ function SidebarNav({
 	isActive: (to: string) => boolean;
 	onNavigate?: () => void;
 }) {
-	const { viewer } = useViewer();
+	const { actor } = useActor();
 	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
 	const mine = open.filter((issue) =>
-		viewer.layer === "officer"
-			? issue.staffId === viewer._id
-			: issue.layer === viewer.layer,
+		actor.layer === "officer"
+			? issue.staffId === actor._id
+			: issue.layer === actor.layer,
 	).length;
 
 	return (
@@ -202,7 +205,7 @@ function SidebarFooter() {
 function FooterContent() {
 	return (
 		<>
-			<ViewerPicker />
+			<ViewerCard />
 			<ThemeToggle />
 			<p className="px-2 pt-3 text-[10px] font-medium uppercase tracking-wide text-faint">
 				Pan-Atlantic University
@@ -234,23 +237,25 @@ function Brand({ compact = false }: { compact?: boolean }) {
 	);
 }
 
-function ViewerPicker() {
-	const { viewer, staff, setViewer } = useViewer();
+function ViewerCard() {
+	const { actor, signOut } = useActor();
 	return (
-		<div className="mb-2 flex flex-col gap-1 px-2">
-			<span className="text-[10px] font-medium tracking-wide text-faint uppercase">
-				You are
-			</span>
-			<Select
-				value={viewer._id}
-				onChange={setViewer}
-				ariaLabel="Who are you"
-				className="w-full"
-				options={staff.map((member) => ({
-					value: member._id,
-					label: `${member.fullName}, ${member.title}`,
-				}))}
-			/>
+		<div className="mb-2 flex items-center gap-2 rounded-md px-2 py-1.5">
+			<Avatar name={actor.fullName} size={28} />
+			<div className="min-w-0 flex-1">
+				<p className="truncate text-xs font-medium text-ink">
+					{actor.fullName}
+				</p>
+				<p className="truncate text-[10px] text-muted">{actor.title}</p>
+			</div>
+			<Button
+				variant="ghost"
+				className="size-7 shrink-0 p-0"
+				aria-label="Sign out"
+				onClick={() => void signOut()}
+			>
+				<SignOut size={15} />
+			</Button>
 		</div>
 	);
 }

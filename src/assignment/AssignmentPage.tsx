@@ -23,18 +23,19 @@ import {
 } from "@/issues/parts";
 import { errorText } from "@/lib/errors";
 import { api, convexQuery } from "@/lib/queries";
-import { type Staff, useViewer } from "@/lib/viewer";
+import { type Staff, useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 export function AssignmentPage() {
-	const { viewer, staff } = useViewer();
+	const { actor, token } = useActor();
 	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
+	const { data: staff } = useSuspenseQuery(convexQuery(api.issues.staff, {}));
 	const now = minuteNow();
 
 	const waiting = open.filter(
-		(issue) => issue.layer === viewer.layer && !issue.staffId,
+		(issue) => issue.layer === actor.layer && !issue.staffId,
 	);
-	const people = staff.filter((member) => canAssignTo(viewer, member));
+	const people = staff.filter((member) => canAssignTo(actor, member));
 	const officers = staff.filter((member) => member.layer === "officer");
 
 	return (
@@ -45,7 +46,7 @@ export function AssignmentPage() {
 			/>
 			<PageBody className="grid grid-cols-1 gap-5 xl:grid-cols-3">
 				<div className="xl:col-span-2">
-					{viewer.layer === "officer" ? (
+					{actor.layer === "officer" ? (
 						<EmptyState
 							title="Only the director's office and the Vice-Chancellor's office hand out work"
 							description="Switch person at the bottom of the menu to see this board."
@@ -69,7 +70,7 @@ export function AssignmentPage() {
 												key={issue._id}
 												issue={issue}
 												people={people}
-												viewer={viewer}
+												token={token}
 												now={now}
 											/>
 										))}
@@ -88,12 +89,12 @@ export function AssignmentPage() {
 function WaitingRow({
 	issue,
 	people,
-	viewer,
+	token,
 	now,
 }: {
 	issue: Issue;
 	people: Array<Staff>;
-	viewer: Staff;
+	token: string;
 	now: number;
 }) {
 	const [staffId, setStaffId] = useState<string>(
@@ -138,7 +139,7 @@ function WaitingRow({
 					onClick={() =>
 						assign.mutate({
 							alertId: issue._id,
-							actorId: viewer._id as Id<"staff">,
+							token,
 							staffId: staffId as Id<"staff">,
 						})
 					}

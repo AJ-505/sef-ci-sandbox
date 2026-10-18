@@ -11,7 +11,11 @@ import {
   housingIssueStatus,
   housingIssueType,
   issueEventKind,
+  logCategory,
+  logVisibility,
   mappedField,
+  notificationKind,
+  attendanceSource,
   mentorStatus,
   mentorshipRequestStatus,
   residenceType,
@@ -49,7 +53,8 @@ export default defineSchema({
     .index('by_email', ['email'])
     .index('by_school', ['school'])
     .index('by_status', ['status'])
-    .index('by_cohort', ['cohort']),
+    .index('by_cohort', ['cohort'])
+    .searchIndex('search_name', { searchField: 'fullName', filterFields: ['school', 'yearOfStudy'] }),
 
   signals: defineTable({
     studentId: v.id('students'),
@@ -61,6 +66,8 @@ export default defineSchema({
     severity,
     occurredAt: v.number(),
     dataSourceId: v.optional(v.id('dataSources')),
+    visibility: v.optional(logVisibility),
+    recordedBy: v.optional(v.id('staff')),
   })
     .index('by_student', ['studentId'])
     .index('by_source', ['source'])
@@ -68,7 +75,8 @@ export default defineSchema({
     .index('by_occurred_at', ['occurredAt'])
     .index('by_student_occurred', ['studentId', 'occurredAt'])
     .index('by_source_occurred', ['source', 'occurredAt'])
-    .index('by_data_source', ['dataSourceId']),
+    .index('by_data_source', ['dataSourceId'])
+    .index('by_visibility_occurred', ['visibility', 'occurredAt']),
 
   riskIndicators: defineTable({
     studentId: v.id('students'),
@@ -108,13 +116,17 @@ export default defineSchema({
     layer: staffLayer,
     assignedStaffId: v.optional(v.id('staff')),
     dueAt: v.number(),
+    raisedByStaffId: v.optional(v.id('staff')),
+    raisedByNote: v.optional(v.string()),
+    source: v.optional(v.string()),
   })
     .index('by_student', ['studentId'])
     .index('by_status_and_resolved_at', ['status', 'resolvedAt'])
     .index('by_unit', ['assignedUnit'])
     .index('by_created_at', ['createdAt'])
     .index('by_layer_and_status', ['layer', 'status'])
-    .index('by_staff_and_status', ['assignedStaffId', 'status']),
+    .index('by_staff_and_status', ['assignedStaffId', 'status'])
+    .index('by_raiser_and_created', ['raisedByStaffId', 'createdAt']),
 
   issueEvents: defineTable({
     alertId: v.id('alerts'),
@@ -354,6 +366,111 @@ export default defineSchema({
     skipped: v.number(),
     signals: v.number(),
     needsReview: v.number(),
+    error: v.optional(v.string()),
+  })
+    .index('by_source', ['sourceId'])
+    .index('by_started_at', ['startedAt']),
+
+  sessions: defineTable({
+    token: v.string(),
+    staffId: v.id('staff'),
+    via: v.string(),
+    createdAt: v.number(),
+    lastSeenAt: v.number(),
+    expiresAt: v.number(),
+  })
+    .index('by_token', ['token'])
+    .index('by_staff', ['staffId'])
+    .index('by_expires_at', ['expiresAt']),
+
+  logs: defineTable({
+    studentId: v.id('students'),
+    category: logCategory,
+    occurredAt: v.number(),
+    recordedAt: v.number(),
+    recordedBy: v.optional(v.id('staff')),
+    unit: supportUnit,
+    note: v.string(),
+    visibility: logVisibility,
+    raisedConcern: v.optional(v.boolean()),
+    alertId: v.optional(v.id('alerts')),
+    batchId: v.optional(v.string()),
+    count: v.optional(v.number()),
+  })
+    .index('by_student_occurred', ['studentId', 'occurredAt'])
+    .index('by_recorded_by_occurred', ['recordedBy', 'occurredAt'])
+    .index('by_recorded_at', ['recordedAt'])
+    .index('by_category_occurred', ['category', 'occurredAt'])
+    .index('by_visibility_occurred', ['visibility', 'occurredAt'])
+    .index('by_unit_occurred', ['unit', 'occurredAt'])
+    .index('by_batch', ['batchId']),
+
+  attendance: defineTable({
+    studentId: v.id('students'),
+    period: v.string(),
+    attended: v.number(),
+    total: v.number(),
+    percentage: v.number(),
+    source: attendanceSource,
+    recordedBy: v.optional(v.id('staff')),
+    recordedAt: v.number(),
+    batchId: v.optional(v.string()),
+  })
+    .index('by_student_period', ['studentId', 'period'])
+    .index('by_period', ['period'])
+    .index('by_recorded_at', ['recordedAt'])
+    .index('by_batch', ['batchId']),
+
+  watchRules: defineTable({
+    code: v.string(),
+    name: v.string(),
+    description: v.string(),
+    question: v.string(),
+    risk: riskType,
+    unit: supportUnit,
+    threshold: v.number(),
+    enabled: v.boolean(),
+    builtIn: v.boolean(),
+    raised: v.number(),
+    lastRaisedAt: v.optional(v.number()),
+    lastRunAt: v.optional(v.number()),
+  })
+    .index('by_enabled', ['enabled'])
+    .index('by_code', ['code']),
+
+  notifications: defineTable({
+    staffId: v.id('staff'),
+    kind: notificationKind,
+    title: v.string(),
+    body: v.string(),
+    alertId: v.optional(v.id('alerts')),
+    createdAt: v.number(),
+    readAt: v.optional(v.number()),
+  })
+    .index('by_staff_and_created', ['staffId', 'createdAt']),
+
+  auditLog: defineTable({
+    at: v.number(),
+    actorId: v.optional(v.id('staff')),
+    action: v.string(),
+    subject: v.string(),
+    subjectId: v.optional(v.string()),
+    studentId: v.optional(v.id('students')),
+    detail: v.string(),
+  })
+    .index('by_at', ['at'])
+    .index('by_actor_and_at', ['actorId', 'at'])
+    .index('by_student', ['studentId']),
+
+  importBatches: defineTable({
+    sourceId: v.id('dataSources'),
+    fileName: v.string(),
+    status: v.string(),
+    rows: v.number(),
+    applied: v.number(),
+    skipped: v.number(),
+    startedAt: v.number(),
+    finishedAt: v.optional(v.number()),
     error: v.optional(v.string()),
   })
     .index('by_source', ['sourceId'])

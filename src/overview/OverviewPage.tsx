@@ -16,30 +16,31 @@ import {
 	IssueLine,
 	isLate,
 	minuteNow,
+	type Viewer,
 } from "@/issues/parts";
 import { formatNumber } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
-import { firstName, type Staff, useViewer } from "@/lib/viewer";
+import { firstName, useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const WEEK = 7 * 86_400_000;
 const LIST_SIZE = 6;
 
-function isMine(issue: Issue, viewer: Staff) {
-	return viewer.layer === "officer"
-		? issue.staffId === viewer._id
-		: issue.layer === viewer.layer;
+function isMine(issue: Issue, actor: Viewer) {
+	return actor.layer === "officer"
+		? issue.staffId === actor._id
+		: issue.layer === actor.layer;
 }
 
 export function OverviewPage() {
-	const { viewer } = useViewer();
+	const { actor } = useActor();
 	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
 	const { data: solved } = useSuspenseQuery(
 		convexQuery(api.issues.recentlyResolved, {}),
 	);
 	const now = minuteNow();
 
-	const mine = open.filter((issue) => isMine(issue, viewer));
+	const mine = open.filter((issue) => isMine(issue, actor));
 	const late = open.filter((issue) => isLate(issue, now));
 	const withVc = open.filter((issue) => issue.layer === "vc");
 	const solvedThisWeek = solved.filter(
@@ -49,8 +50,8 @@ export function OverviewPage() {
 	return (
 		<>
 			<PageHeader
-				title={`Welcome, ${firstName(viewer.fullName)}`}
-				description={`${viewer.title}. Here is what needs attention today.`}
+				title={`Welcome, ${firstName(actor.fullName)}`}
+				description={`${actor.title}. Here is what needs attention today.`}
 				actions={
 					<Link to="/issues" search={{ view: "mine" }}>
 						<Button variant="primary" size="md">
@@ -65,7 +66,7 @@ export function OverviewPage() {
 					<Tile
 						view="mine"
 						label={
-							viewer.layer === "officer" ? "Waiting for you" : "At your office"
+							actor.layer === "officer" ? "Waiting for you" : "At your office"
 						}
 						value={mine.length}
 						caption="Open issues you hold"
@@ -96,9 +97,7 @@ export function OverviewPage() {
 				<div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
 					<Panel className="xl:col-span-2">
 						<PanelHeader
-							title={
-								viewer.layer === "officer" ? "Your list" : "At your office"
-							}
+							title={actor.layer === "officer" ? "Your list" : "At your office"}
 							description="Most serious first. Open one to act on it."
 							action={
 								<Link

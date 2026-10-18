@@ -18,6 +18,7 @@ import {
   UNIT_FOR_RISK,
 } from './constants'
 import type { Severity, StaffLayer } from './constants'
+import { mayHandle, notify, requireActor } from './auth'
 
 const DAY = 86_400_000
 const DESK_LIMIT = 300
@@ -242,18 +243,12 @@ export const staff = query({
   },
 })
 
-async function load(ctx: MutationCtx, alertId: Id<'alerts'>, actorId: Id<'staff'>) {
+async function load(ctx: MutationCtx, alertId: Id<'alerts'>, token: string) {
   const alert = await ctx.db.get(alertId)
   if (!alert) throw new ConvexError('This issue no longer exists.')
   if (alert.status === 'resolved') throw new ConvexError('This issue is already solved.')
-  const actor = await ctx.db.get(actorId)
-  if (!actor?.active) throw new ConvexError('Pick who you are before you make changes.')
+  const actor = await requireActor(ctx, token)
   return { alert, actor }
-}
-
-function mayHandle(actor: Doc<'staff'>, alert: Doc<'alerts'>) {
-  if (actor.layer === 'officer') return alert.assignedStaffId === actor._id
-  return LAYER_RANK[actor.layer] >= LAYER_RANK[alert.layer]
 }
 
 function requireHandler(actor: Doc<'staff'>, alert: Doc<'alerts'>) {
@@ -281,9 +276,19 @@ const RAISES_ISSUE: Severity[] = ['high', 'critical']
 
 export async function raiseIssue(
   ctx: MutationCtx,
-  found: { studentId: Id<'students'>; indicatorId: Id<'riskIndicators'>; type: Infer<typeof riskType>; severity: Severity; summary: string; at: number },
-) {
-  if (!RAISES_ISSUE.includes(found.severity)) return
+  found: {
+    studentId: Id<'students'>
+    indicatorId: Id<'riskIndicators'>
+    type: Infer<typeof riskType>
+    severity: Severity
+    summary: string
+    at: number
+    raisedByStaffId?: Id<'staff'>
+    raisedByNote?: string
+    source?: string
+  },
+): Promise<{ alertId: Id<'alerts'> | null; opened: boolean }> {
+  if (!RAISES_ISSUE.includes(found.severity)) return { alertId: null, opened: false }
   const existing = await ctx.db
     .query('alerts')
     .withIndex('by_student', (q) => q.eq('studentId', found.studentId))
@@ -291,9 +296,9 @@ export async function raiseIssue(
   const open = existing.find((alert) => alert.type === found.type && alert.status !== 'resolved')
   if (open) {
     if (SEVERITY_RANK[found.severity] < SEVERITY_RANK[open.severity]) await ctx.db.patch(open._id, { severity: found.severity })
-    return
+    return { alertId: open._id, opened: false }
   }
-  await ctx.db.insert('alerts', {
+  const alertId = await ctx.db.insert('alerts', {
     studentId: found.studentId,
     indicatorId: found.indicatorId,
     type: found.type,
@@ -304,16 +309,20 @@ export async function raiseIssue(
     createdAt: found.at,
     layer: 'director',
     dueAt: Date.now() + DUE_DAYS[found.severity] * DAY,
+    raisedByStaffId: found.raisedByStaffId,
+    raisedByNote: found.raisedByNote,
+    source: found.source,
   })
+  return { alertId, opened: true }
 }
 
-const actionArgs = { alertId: v.id('alerts'), actorId: v.id('staff') }
+const actionArgs = { alertId: v.id('alerts'), token: v.string() }
 
 export const assign = mutation({
   args: { ...actionArgs, staffId: v.id('staff'), note: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { alertId, actorId, staffId, note }) => {
-    const { alert, actor } = await load(ctx, alertId, actorId)
+  handler: async (ctx, { alertId, token, staffId, note }) => {
+    const { alert, actor } = await load(ctx, alertId, token)
     if (actor.layer === 'officer') throw new ConvexError("Only the director's office or the Vice-Chancellor's office can hand out work.")
     requireHandler(actor, alert)
     const target = await ctx.db.get(staffId)
@@ -321,7 +330,7 @@ export const assign = mutation({
     if (LAYER_RANK[target.layer] > LAYER_RANK[actor.layer]) throw new ConvexError('You can only hand work to your own office or the offices below it.')
 
     await ctx.db.patch(alertId, { layer: target.layer, assignedStaffId: staffId, status: 'assigned', dueAt: freshDue(alert) })
-    await record(ctx, { alertId, kind: 'assigned', actorId, staffId, layer: target.layer, note: note?.trim() ?? '' })
+    await record(ctx, { alertId, kind: 'assigned', actorId: actor._id, staffId, layer: target.layer, note: note?.trim() ?? '' })
     return null
   },
 })
@@ -329,12 +338,12 @@ export const assign = mutation({
 export const start = mutation({
   args: actionArgs,
   returns: v.null(),
-  handler: async (ctx, { alertId, actorId }) => {
-    const { alert, actor } = await load(ctx, alertId, actorId)
+  handler: async (ctx, { alertId, token }) => {
+    const { alert, actor } = await load(ctx, alertId, token)
     requireHandler(actor, alert)
     if (alert.status === 'in_progress') return null
-    await ctx.db.patch(alertId, { status: 'in_progress', assignedStaffId: alert.assignedStaffId ?? actorId })
-    await record(ctx, { alertId, kind: 'started', actorId, note: '' })
+    await ctx.db.patch(alertId, { status: 'in_progress', assignedStaffId: alert.assignedStaffId ?? actor._id })
+    await record(ctx, { alertId, kind: 'started', actorId: actor._id, note: '' })
     return null
   },
 })
@@ -342,15 +351,24 @@ export const start = mutation({
 export const escalate = mutation({
   args: { ...actionArgs, note: v.string() },
   returns: v.null(),
-  handler: async (ctx, { alertId, actorId, note }) => {
-    const { alert, actor } = await load(ctx, alertId, actorId)
+  handler: async (ctx, { alertId, token, note }) => {
+    const { alert, actor } = await load(ctx, alertId, token)
     requireHandler(actor, alert)
     const reason = requireNote(note, 'Say why this needs to go up.')
     const next = ESCALATES_TO[alert.layer]
     if (!next) throw new ConvexError("This issue is already with the Vice-Chancellor's office.")
 
     await ctx.db.patch(alertId, { layer: next, assignedStaffId: undefined, status: 'open', dueAt: freshDue(alert) })
-    await record(ctx, { alertId, kind: 'escalated', actorId, layer: next, note: reason })
+    await record(ctx, { alertId, kind: 'escalated', actorId: actor._id, layer: next, note: reason })
+    if (alert.raisedByStaffId) {
+      const student = await ctx.db.get(alert.studentId)
+      await notify(ctx, alert.raisedByStaffId, {
+        kind: 'concern_returned',
+        alertId,
+        title: `Your concern about ${student?.fullName ?? 'a student'} has gone up`,
+       	body: reason,
+      })
+    }
     return null
   },
 })
@@ -358,13 +376,24 @@ export const escalate = mutation({
 export const returnWithDecision = mutation({
   args: { ...actionArgs, note: v.string() },
   returns: v.null(),
-  handler: async (ctx, { alertId, actorId, note }) => {
-    const { alert, actor } = await load(ctx, alertId, actorId)
+  handler: async (ctx, { alertId, token, note }) => {
+    const { alert, actor } = await load(ctx, alertId, token)
     if (actor.layer !== 'vc' || alert.layer !== 'vc') throw new ConvexError("Only the Vice-Chancellor's office can send a decision back.")
     const decision = requireNote(note, 'Write the decision before you send it back.')
 
     await ctx.db.patch(alertId, { layer: 'director', assignedStaffId: undefined, status: 'open', dueAt: freshDue(alert) })
-    await record(ctx, { alertId, kind: 'returned', actorId, layer: 'director', note: decision })
+    await record(ctx, { alertId, kind: 'returned', actorId: actor._id, layer: 'director', note: decision })
+    const student = await ctx.db.get(alert.studentId)
+    const listeners = new Set<Id<'staff'>>()
+    if (alert.raisedByStaffId) listeners.add(alert.raisedByStaffId)
+    for (const listener of listeners) {
+      await notify(ctx, listener, {
+        kind: 'concern_decided',
+        alertId,
+        title: `A decision came back on ${student?.fullName ?? 'a student'}`,
+        body: decision,
+      })
+    }
     return null
   },
 })
@@ -372,8 +401,8 @@ export const returnWithDecision = mutation({
 export const resolve = mutation({
   args: { ...actionArgs, outcome: v.string() },
   returns: v.null(),
-  handler: async (ctx, { alertId, actorId, outcome }) => {
-    const { alert, actor } = await load(ctx, alertId, actorId)
+  handler: async (ctx, { alertId, token, outcome }) => {
+    const { alert, actor } = await load(ctx, alertId, token)
     requireHandler(actor, alert)
     const result = requireNote(outcome, 'Say what was done to solve it.')
     const resolvedAt = Date.now()
@@ -390,7 +419,16 @@ export const resolve = mutation({
       openedAt: alert.createdAt,
       closedAt: resolvedAt,
     })
-    await record(ctx, { alertId, kind: 'resolved', actorId, note: result })
+    await record(ctx, { alertId, kind: 'resolved', actorId: actor._id, note: result })
+    if (alert.raisedByStaffId && alert.raisedByStaffId !== actor._id) {
+      const student = await ctx.db.get(alert.studentId)
+      await notify(ctx, alert.raisedByStaffId, {
+        kind: 'concern_resolved',
+       	alertId,
+        title: `Your concern about ${student?.fullName ?? 'a student'} is closed`,
+       	body: result,
+      })
+    }
     return null
   },
 })
@@ -398,10 +436,10 @@ export const resolve = mutation({
 export const addNote = mutation({
   args: { ...actionArgs, note: v.string() },
   returns: v.null(),
-  handler: async (ctx, { alertId, actorId, note }) => {
-    const { alert, actor } = await load(ctx, alertId, actorId)
+  handler: async (ctx, { alertId, token, note }) => {
+    const { alert, actor } = await load(ctx, alertId, token)
     requireHandler(actor, alert)
-    await record(ctx, { alertId, kind: 'note', actorId, note: requireNote(note, 'Write a note first.') })
+    await record(ctx, { alertId, kind: 'note', actorId: actor._id, note: requireNote(note, 'Write a note first.') })
     return null
   },
 })

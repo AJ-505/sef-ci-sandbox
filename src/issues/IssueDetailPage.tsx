@@ -25,7 +25,7 @@ import {
 import { errorText } from "@/lib/errors";
 import { formatDate, relativeTime } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
-import { type Staff, useViewer } from "@/lib/viewer";
+import { type Actor, useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 import {
 	canAssignTo,
@@ -269,19 +269,19 @@ const STEP_LABELS: Record<Step, string> = {
 	note: "Add a note",
 };
 
-function stepsFor(viewer: Staff, issue: Issue): Array<Step> {
+function stepsFor(actor: Actor, issue: Issue): Array<Step> {
 	const steps: Array<Step> = [];
-	if (viewer.layer !== "officer") steps.push("assign");
+	if (actor.layer !== "officer") steps.push("assign");
 	if (issue.status !== "in_progress") steps.push("start");
 	steps.push("resolve");
 	if (issue.layer !== "vc") steps.push("escalate");
-	if (viewer.layer === "vc" && issue.layer === "vc") steps.push("decide");
+	if (actor.layer === "vc" && issue.layer === "vc") steps.push("decide");
 	steps.push("note");
 	return steps;
 }
 
 function NextStep({ issue }: { issue: Issue }) {
-	const { viewer } = useViewer();
+	const { actor } = useActor();
 
 	if (issue.status === "resolved") {
 		return (
@@ -296,14 +296,14 @@ function NextStep({ issue }: { issue: Issue }) {
 		);
 	}
 
-	if (!canHandle(viewer, issue)) {
+	if (!canHandle(actor, issue)) {
 		return (
 			<Panel>
 				<PanelHeader title="What to do next" />
 				<PanelBody>
 					<p className="text-sm text-ink-soft">
 						This issue is with {holderText(issue)}. You are signed in as{" "}
-						{viewer.fullName}, so you can only read it.
+						{actor.fullName}, so you can only read it.
 					</p>
 					<p className="mt-2 text-xs text-muted">
 						To act on it, switch to the right person at the bottom of the menu.
@@ -315,22 +315,23 @@ function NextStep({ issue }: { issue: Issue }) {
 
 	return (
 		<StepForm
-			key={`${issue._id}-${issue.status}-${issue.layer}-${viewer._id}`}
+			key={`${issue._id}-${issue.status}-${issue.layer}-${actor._id}`}
 			issue={issue}
-			viewer={viewer}
+			actor={actor}
 		/>
 	);
 }
 
-function StepForm({ issue, viewer }: { issue: Issue; viewer: Staff }) {
-	const steps = stepsFor(viewer, issue);
+function StepForm({ issue, actor }: { issue: Issue; actor: Actor }) {
+	const { token } = useActor();
+	const steps = stepsFor(actor, issue);
 	const [step, setStep] = useState<Step>(steps[0]);
 
 	return (
 		<Panel>
 			<PanelHeader
 				title="What to do next"
-				description={`You are acting as ${viewer.fullName}.`}
+				description={`You are acting as ${actor.fullName}.`}
 			/>
 			<PanelBody className="flex flex-col gap-4">
 				<div className="flex flex-wrap gap-1.5">
@@ -345,18 +346,19 @@ function StepForm({ issue, viewer }: { issue: Issue; viewer: Staff }) {
 					))}
 				</div>
 				{step === "assign" ? (
-					<AssignForm issue={issue} viewer={viewer} />
+					<AssignForm issue={issue} actor={actor} />
 				) : (
-					<NoteForm key={step} issue={issue} viewer={viewer} step={step} />
+					<NoteForm key={step} issue={issue} token={token} step={step} />
 				)}
 			</PanelBody>
 		</Panel>
 	);
 }
 
-function AssignForm({ issue, viewer }: { issue: Issue; viewer: Staff }) {
-	const { staff } = useViewer();
-	const people = staff.filter((member) => canAssignTo(viewer, member));
+function AssignForm({ issue, actor }: { issue: Issue; actor: Actor }) {
+	const { token } = useActor();
+	const { data: staff } = useSuspenseQuery(convexQuery(api.issues.staff, {}));
+	const people = staff.filter((member) => canAssignTo(actor, member));
 	const [staffId, setStaffId] = useState<string>(
 		suggestedStaff(issue, people)?._id ?? "",
 	);
@@ -372,7 +374,7 @@ function AssignForm({ issue, viewer }: { issue: Issue; viewer: Staff }) {
 				event.preventDefault();
 				assign.mutate({
 					alertId: issue._id,
-					actorId: viewer._id as Id<"staff">,
+					token,
 					staffId: staffId as Id<"staff">,
 					note,
 				});
@@ -431,11 +433,11 @@ const NOTE_PROMPTS: Record<
 
 function NoteForm({
 	issue,
-	viewer,
+	token,
 	step,
 }: {
 	issue: Issue;
-	viewer: Staff;
+	token: string;
 	step: Exclude<Step, "assign">;
 }) {
 	const [note, setNote] = useState("");
@@ -451,7 +453,7 @@ function NoteForm({
 				event.preventDefault();
 				run.mutate({
 					alertId: issue._id,
-					actorId: viewer._id as Id<"staff">,
+					token,
 					note,
 				});
 			}}
@@ -492,17 +494,13 @@ function useStepMutation(step: Exclude<Step, "assign">) {
 	const decide = useConvexMutation(api.issues.returnWithDecision);
 	const resolve = useConvexMutation(api.issues.resolve);
 	const note = useConvexMutation(api.issues.addNote);
-	return (args: {
-		alertId: Id<"alerts">;
-		actorId: Id<"staff">;
-		note: string;
-	}) => {
+	return (args: { alertId: Id<"alerts">; token: string; note: string }) => {
 		if (step === "start")
-			return start({ alertId: args.alertId, actorId: args.actorId });
+			return start({ alertId: args.alertId, token: args.token });
 		if (step === "resolve")
 			return resolve({
 				alertId: args.alertId,
-				actorId: args.actorId,
+				token: args.token,
 				outcome: args.note,
 			});
 		if (step === "escalate") return escalate(args);

@@ -154,6 +154,7 @@ const ACTION_TITLE: Record<Unit, string> = {
   academic_support: 'Academic advising',
   mentoring: 'Mentor engagement',
   student_affairs: 'Student affairs review',
+  finance: 'Bursary and fees review',
 }
 
 const ACTION_NOTE: Record<Unit, string> = {
@@ -163,6 +164,7 @@ const ACTION_NOTE: Record<Unit, string> = {
   academic_support: 'Adviser scheduled a course guidance session.',
   mentoring: 'Mentor assigned for structured weekly contact.',
   student_affairs: 'Student affairs reviewing the welfare and support package.',
+  finance: 'Bursary office assessing the fee position and payment plan.',
 }
 
 const ACTION_OUTCOME: Record<Unit, string> = {
@@ -172,6 +174,7 @@ const ACTION_OUTCOME: Record<Unit, string> = {
   academic_support: 'Study plan agreed and attendance recovered.',
   mentoring: 'Weekly contact re-established engagement.',
   student_affairs: 'Support package approved and disbursed.',
+  finance: 'Payment plan agreed and the student stayed enrolled.',
 }
 
 const HOSTELS: { name: string; gender: Gender; capacity: number; location: string; amenities: string[] }[] = [

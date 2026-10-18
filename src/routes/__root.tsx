@@ -6,9 +6,10 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { ConvexProvider } from "convex/react";
+import { SessionGate } from "@/lib/session";
 import { ThemeProvider } from "@/lib/theme";
-import { ViewerProvider } from "@/lib/viewer";
 import { AppShell } from "@/shell/AppShell";
+import { SignInPage } from "@/sign-in/SignInPage";
 import appCss from "@/styles.css?url";
 
 interface RouterContext {
@@ -49,9 +50,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				<div id="boot" />
 				<ConvexProvider client={convexQueryClient.convexClient}>
 					<ThemeProvider>
-						<ViewerProvider>
+						<SessionGate signedOut={<SignInPage />}>
 							<AppShell>{children}</AppShell>
-						</ViewerProvider>
+						</SessionGate>
 					</ThemeProvider>
 				</ConvexProvider>
 				<Scripts />

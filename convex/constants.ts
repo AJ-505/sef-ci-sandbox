@@ -46,6 +46,7 @@ export const supportUnit = v.union(
   v.literal('academic_support'),
   v.literal('mentoring'),
   v.literal('student_affairs'),
+  v.literal('finance'),
 )
 
 export const alertStatus = v.union(v.literal('open'), v.literal('assigned'), v.literal('in_progress'), v.literal('resolved'))
@@ -158,6 +159,37 @@ export const mappedField = v.union(
   v.literal('ignore'),
 )
 
+export const logCategory = v.union(
+  v.literal('mentor_meeting'),
+  v.literal('fig_orientation'),
+  v.literal('clinic_visit'),
+  v.literal('counselling_session'),
+  v.literal('residence_visit'),
+  v.literal('hall_welfare_check'),
+  v.literal('sports_participation'),
+  v.literal('club_activity'),
+  v.literal('community_service'),
+  v.literal('work_study_shift'),
+  v.literal('chaplaincy_session'),
+  v.literal('museum_visit'),
+  v.literal('career_guidance'),
+  v.literal('conduct_note'),
+  v.literal('attendance'),
+  v.literal('registration'),
+)
+
+export const logVisibility = v.union(v.literal('team'), v.literal('restricted'))
+
+export const notificationKind = v.union(
+  v.literal('concern_resolved'),
+  v.literal('concern_decided'),
+  v.literal('concern_returned'),
+  v.literal('watch_list'),
+  v.literal('source_synced'),
+)
+
+export const attendanceSource = v.union(v.literal('sims'), v.literal('check_in'), v.literal('spreadsheet'))
+
 export type TouchpointKey = Infer<typeof touchpointKey>
 export type SignalDomain = Infer<typeof signalDomain>
 export type RiskType = Infer<typeof riskType>
@@ -184,6 +216,10 @@ export type SourceStatus = Infer<typeof sourceStatus>
 export type ResponseStatus = Infer<typeof responseStatus>
 export type RuleKind = Infer<typeof ruleKind>
 export type MappedField = Infer<typeof mappedField>
+export type LogCategory = Infer<typeof logCategory>
+export type LogVisibility = Infer<typeof logVisibility>
+export type NotificationKind = Infer<typeof notificationKind>
+export type AttendanceSource = Infer<typeof attendanceSource>
 
 export const TOUCHPOINT_KEYS = touchpointKey.members.map((member) => member.value) as TouchpointKey[]
 export const SIGNAL_DOMAINS = signalDomain.members.map((member) => member.value) as SignalDomain[]
@@ -202,7 +238,7 @@ export const UNIT_FOR_RISK: Record<RiskType, SupportUnit> = {
   attendance: 'academic_support',
   academic: 'academic_support',
   wellbeing: 'guidance_counselling',
-  financial: 'student_affairs',
+  financial: 'finance',
   residence: 'residence_life',
   engagement: 'mentoring',
 }
@@ -328,6 +364,8 @@ export const RISK_DESCRIPTIONS: Record<RiskType, string> = {
   engagement: 'Low campus engagement',
 }
 
+export const STAFF_LAYER_RANK: Record<StaffLayer, number> = { officer: 0, director: 1, vc: 2 }
+
 export const UNIT_LABELS: Record<SupportUnit, string> = {
   guidance_counselling: 'Guidance and Counselling',
   medical_centre: 'Medical Centre',
@@ -335,7 +373,124 @@ export const UNIT_LABELS: Record<SupportUnit, string> = {
   academic_support: 'Academic Support',
   mentoring: 'Mentorship',
   student_affairs: 'Student Affairs',
+  finance: 'Finance and Bursary',
 }
+
+export const LOG_CATEGORY_LABELS: Record<LogCategory, string> = {
+  mentor_meeting: 'Met my mentee',
+  fig_orientation: 'FIG orientation',
+  clinic_visit: 'Clinic visit',
+  counselling_session: 'Counselling session',
+  residence_visit: 'Visited a student in hall',
+  hall_welfare_check: 'Hall welfare check',
+  sports_participation: 'Sports participation',
+  club_activity: 'Club activity',
+  community_service: 'Community service',
+  work_study_shift: 'Work-study shift',
+  chaplaincy_session: 'Chaplaincy session',
+  museum_visit: 'Museum visit',
+  career_guidance: 'Career guidance',
+  conduct_note: 'Conduct note',
+  attendance: 'Attendance record',
+  registration: 'Course registration',
+}
+
+export const LOG_CATEGORY_SHORT: Record<LogCategory, string> = {
+  mentor_meeting: 'Mentor meeting',
+  fig_orientation: 'FIG',
+  clinic_visit: 'Clinic',
+  counselling_session: 'Counselling',
+  residence_visit: 'Hall visit',
+  hall_welfare_check: 'Welfare check',
+  sports_participation: 'Sports',
+  club_activity: 'Club',
+  community_service: 'Service',
+  work_study_shift: 'Work-study',
+  chaplaincy_session: 'Chaplaincy',
+  museum_visit: 'Museum',
+  career_guidance: 'Career',
+  conduct_note: 'Conduct',
+  attendance: 'Attendance',
+  registration: 'Registration',
+}
+
+export const LOG_CATEGORY_TOUCHPOINT: Record<LogCategory, TouchpointKey> = {
+  mentor_meeting: 'mentoring',
+  fig_orientation: 'student_affairs',
+  clinic_visit: 'medical_centre',
+  counselling_session: 'guidance_counselling',
+  residence_visit: 'residence_life',
+  hall_welfare_check: 'residence_life',
+  sports_participation: 'sports_rec',
+  club_activity: 'student_clubs',
+  community_service: 'community_service',
+  work_study_shift: 'work_study',
+  chaplaincy_session: 'chaplaincy',
+  museum_visit: 'museum_arts',
+  career_guidance: 'student_affairs',
+  conduct_note: 'student_affairs',
+  attendance: 'sis',
+  registration: 'sis',
+}
+
+export const LOG_CATEGORY_DOMAIN: Record<LogCategory, SignalDomain> = {
+  mentor_meeting: 'engagement',
+  fig_orientation: 'engagement',
+  clinic_visit: 'wellbeing',
+  counselling_session: 'wellbeing',
+  residence_visit: 'support',
+  hall_welfare_check: 'wellbeing',
+  sports_participation: 'co_curricular',
+  club_activity: 'co_curricular',
+  community_service: 'co_curricular',
+  work_study_shift: 'financial',
+  chaplaincy_session: 'wellbeing',
+  museum_visit: 'co_curricular',
+  career_guidance: 'support',
+  conduct_note: 'support',
+  attendance: 'academic',
+  registration: 'academic',
+}
+
+export const LOG_CATEGORY_UNIT: Record<LogCategory, SupportUnit> = {
+  mentor_meeting: 'mentoring',
+  fig_orientation: 'student_affairs',
+  clinic_visit: 'medical_centre',
+  counselling_session: 'guidance_counselling',
+  residence_visit: 'residence_life',
+  hall_welfare_check: 'residence_life',
+  sports_participation: 'student_affairs',
+  club_activity: 'student_affairs',
+  community_service: 'student_affairs',
+  work_study_shift: 'student_affairs',
+  chaplaincy_session: 'student_affairs',
+  museum_visit: 'student_affairs',
+  career_guidance: 'student_affairs',
+  conduct_note: 'student_affairs',
+  attendance: 'academic_support',
+  registration: 'academic_support',
+}
+
+/**
+ * Categories where the office records only that a student was seen and why,
+ * never what was said. The note is dropped on the server, not in the screen.
+ */
+export const NO_NOTE_CATEGORIES: LogCategory[] = ['clinic_visit', 'counselling_session', 'chaplaincy_session']
+
+/**
+ * Categories whose text is sensitive personal data. Queries never return the
+ * text. The only way to read it is an audited reveal by the owning unit or
+ * the Director's office.
+ */
+export const RESTRICTED_CATEGORIES: LogCategory[] = [
+	'clinic_visit',
+	'counselling_session',
+	'chaplaincy_session',
+	'hall_welfare_check',
+	'conduct_note',
+]
+
+export const LOG_CATEGORIES = logCategory.members.map((member) => member.value) as LogCategory[]
 
 export const SEVERITY_LABELS: Record<Severity, string> = {
   low: 'Low',

@@ -67,6 +67,7 @@ export const UNIT_COLOR_VAR: Record<SupportUnit, string> = {
 	academic_support: "#6366f1",
 	mentoring: "var(--risk-low)",
 	student_affairs: "var(--risk-medium)",
+	finance: "#14b8a6",
 };
 
 export const TOUCHPOINT_GROUP: Record<TouchpointKey, SignalDomain> = {
