@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
 import type { Infer } from 'convex/values'
-import { action, internalMutation } from './_generated/server'
+import { internalAction, internalMutation } from './_generated/server'
 import { api, internal } from './_generated/api'
 import {
   actionStatus,
@@ -669,7 +669,7 @@ export const seedCandidates = internalMutation({
   },
 })
 
-export const seed = action({
+export const seed = internalAction({
   args: { count: v.optional(v.number()), seed: v.optional(v.number()) },
   handler: async (ctx, { count, seed }) => {
     const total = count ?? 300
