@@ -403,10 +403,11 @@ function ConnectionPanel({
 }
 
 function WebhookPanel({ source }: { source: SourceDetail["source"] }) {
-	const [copied, setCopied] = useState(false);
+	const [copied, setCopied] = useState<string | null>(null);
 	const siteUrl =
 		(import.meta.env.VITE_CONVEX_SITE_URL as string | undefined) ?? "";
-	const webhookUrl = `${siteUrl}/ingest/ms-forms?source=${source._id}&key=${source.config.webhookSecret ?? ""}`;
+	const webhookUrl = `${siteUrl}/ingest/ms-forms?source=${source._id}`;
+	const secret = source.config.webhookSecret ?? "";
 	const example = JSON.stringify(
 		{
 			responseId: "response-0001",
@@ -420,13 +421,13 @@ function WebhookPanel({ source }: { source: SourceDetail["source"] }) {
 		2,
 	);
 
-	async function copy(value: string) {
+	async function copy(value: string, key: string) {
 		try {
 			await navigator.clipboard.writeText(value);
-			setCopied(true);
-			setTimeout(() => setCopied(false), 1500);
+			setCopied(key);
+			setTimeout(() => setCopied(null), 1500);
 		} catch {
-			setCopied(false);
+			setCopied(null);
 		}
 	}
 
@@ -434,7 +435,7 @@ function WebhookPanel({ source }: { source: SourceDetail["source"] }) {
 		<Panel>
 			<PanelHeader
 				title="Webhook"
-				description="Point a Power Automate HTTP action at this URL"
+				description="Point a Power Automate HTTP action at this URL, and send the secret as a header"
 			/>
 			<PanelBody className="flex flex-col gap-3 pt-1">
 				<div className="flex flex-col gap-1.5 rounded-md border border-border bg-panel-muted p-3">
@@ -442,10 +443,28 @@ function WebhookPanel({ source }: { source: SourceDetail["source"] }) {
 						POST URL
 					</p>
 					<code className="break-all text-xs text-ink-soft">{webhookUrl}</code>
-					<Button className="w-fit" onClick={() => copy(webhookUrl)}>
+					<Button className="w-fit" onClick={() => copy(webhookUrl, "url")}>
 						<Copy size={14} />
-						{copied ? "Copied" : "Copy URL"}
+						{copied === "url" ? "Copied" : "Copy URL"}
 					</Button>
+				</div>
+				<div className="flex flex-col gap-1.5 rounded-md border border-border bg-panel-muted p-3">
+					<p className="text-[11px] font-medium tracking-wide text-muted uppercase">
+						Header to add
+					</p>
+					<code className="break-all text-xs text-ink-soft">
+						x-webhook-secret: {secret || "(this source has no secret)"}
+					</code>
+					{secret ? (
+						<Button className="w-fit" onClick={() => copy(secret, "secret")}>
+							<Copy size={14} />
+							{copied === "secret" ? "Copied" : "Copy the secret"}
+						</Button>
+					) : null}
+					<p className="text-[11px] text-muted">
+						The secret stays out of the URL on purpose. A URL is written to
+						every server log it passes and gets pasted into chat.
+					</p>
 				</div>
 				<div className="flex flex-col gap-1.5">
 					<p className="text-[11px] font-medium tracking-wide text-muted uppercase">

@@ -278,8 +278,15 @@ function TextInput({
 	);
 }
 
+const PROVIDER_ORDER: SourceProvider[] = [
+	"power_automate",
+	"csv_upload",
+	"manual",
+	"microsoft_forms",
+];
+
 function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
-	const [provider, setProvider] = useState<SourceProvider>("microsoft_forms");
+	const [provider, setProvider] = useState<SourceProvider>("power_automate");
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
 	const [touchpoint, setTouchpoint] =
@@ -356,38 +363,36 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 			/>
 			<PanelBody className="flex flex-col gap-4">
 				<div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-					{(Object.keys(SOURCE_PROVIDER_LABELS) as SourceProvider[]).map(
-						(key) => {
-							const Icon = PROVIDER_ICON[key];
-							return (
-								<button
-									key={key}
-									type="button"
-									onClick={() => setProvider(key)}
-									className={cx(
-										"flex items-start gap-2 rounded-md border p-3 text-left transition-colors",
-										provider === key
-											? "border-accent bg-accent-soft"
-											: "border-border bg-panel hover:border-border-strong",
-									)}
-								>
-									<Icon
-										size={16}
-										weight="duotone"
-										className={provider === key ? "text-accent" : "text-muted"}
-									/>
-									<span className="flex flex-col">
-										<span className="text-xs font-medium text-ink">
-											{SOURCE_PROVIDER_LABELS[key]}
-										</span>
-										<span className="text-[11px] text-muted">
-											{SOURCE_PROVIDER_DESCRIPTIONS[key]}
-										</span>
+					{PROVIDER_ORDER.map((key) => {
+						const Icon = PROVIDER_ICON[key];
+						return (
+							<button
+								key={key}
+								type="button"
+								onClick={() => setProvider(key)}
+								className={cx(
+									"flex items-start gap-2 rounded-md border p-3 text-left transition-colors",
+									provider === key
+										? "border-accent bg-accent-soft"
+										: "border-border bg-panel hover:border-border-strong",
+								)}
+							>
+								<Icon
+									size={16}
+									weight="duotone"
+									className={provider === key ? "text-accent" : "text-muted"}
+								/>
+								<span className="flex flex-col">
+									<span className="text-xs font-medium text-ink">
+										{SOURCE_PROVIDER_LABELS[key]}
 									</span>
-								</button>
-							);
-						},
-					)}
+									<span className="text-[11px] text-muted">
+										{SOURCE_PROVIDER_DESCRIPTIONS[key]}
+									</span>
+								</span>
+							</button>
+						);
+					})}
 				</div>
 
 				<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -526,18 +531,19 @@ function CreatedPanel({
 	provider: SourceProvider;
 	onClose: () => void;
 }) {
-	const [copied, setCopied] = useState(false);
+	const [copied, setCopied] = useState<string | null>(null);
 	const siteUrl =
 		(import.meta.env.VITE_CONVEX_SITE_URL as string | undefined) ?? "";
-	const webhookUrl = `${siteUrl}/ingest/ms-forms?source=${created.id}&key=${created.webhookSecret ?? ""}`;
+	const webhookUrl = `${siteUrl}/ingest/ms-forms?source=${created.id}`;
+	const secret = created.webhookSecret ?? "";
 
-	async function copy() {
+	async function copy(value: string, key: string) {
 		try {
-			await navigator.clipboard.writeText(webhookUrl);
-			setCopied(true);
-			setTimeout(() => setCopied(false), 1500);
+			await navigator.clipboard.writeText(value);
+			setCopied(key);
+			setTimeout(() => setCopied(null), 1500);
 		} catch {
-			setCopied(false);
+			setCopied(null);
 		}
 	}
 
@@ -558,18 +564,37 @@ function CreatedPanel({
 					{SOURCE_PROVIDER_LABELS[provider]} source created.
 				</div>
 				{provider === "power_automate" ? (
-					<div className="flex flex-col gap-2 rounded-md border border-border bg-panel-muted p-3">
-						<p className="text-[11px] font-medium tracking-wide text-muted uppercase">
-							Webhook URL for Power Automate
-						</p>
-						<code className="break-all text-xs text-ink-soft">
-							{webhookUrl}
-						</code>
-						<div className="flex gap-2">
-							<Button onClick={copy}>
+					<div className="flex flex-col gap-3 rounded-md border border-border bg-panel-muted p-3">
+						<div className="flex flex-col gap-1">
+							<p className="text-[11px] font-medium tracking-wide text-muted uppercase">
+								Webhook URL for Power Automate
+							</p>
+							<code className="break-all text-xs text-ink-soft">
+								{webhookUrl}
+							</code>
+						</div>
+						<div className="flex flex-col gap-1">
+							<p className="text-[11px] font-medium tracking-wide text-muted uppercase">
+								Header the flow must send
+							</p>
+							<code className="break-all text-xs text-ink-soft">
+								x-webhook-secret: {secret || "(no secret on this source)"}
+							</code>
+						</div>
+						<div className="flex flex-wrap gap-2">
+							<Button onClick={() => copy(webhookUrl, "url")}>
 								<Copy size={14} />
-								{copied ? "Copied" : "Copy URL"}
+								{copied === "url" ? "Copied" : "Copy URL"}
 							</Button>
+							{secret ? (
+								<Button
+									variant="outline"
+									onClick={() => copy(secret, "secret")}
+								>
+									<Copy size={14} />
+									{copied === "secret" ? "Copied" : "Copy the secret"}
+								</Button>
+							) : null}
 							<Link to="/sources/$sourceId" params={{ sourceId: created.id }}>
 								<Button variant="outline">
 									<ArrowsClockwise size={14} />
@@ -579,8 +604,9 @@ function CreatedPanel({
 						</div>
 						<p className="text-[11px] text-muted">
 							In Power Automate, add the trigger “When a new response is
-							submitted”, then an HTTP action that POSTs the answers to this
-							URL.
+							submitted”, then an HTTP action that POSTs the answers to this URL
+							with the header above. The secret stays out of the URL on purpose,
+							because a URL is written to every log it passes.
 						</p>
 					</div>
 				) : (

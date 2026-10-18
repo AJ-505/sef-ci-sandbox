@@ -56,14 +56,29 @@ http.route({
   handler: httpAction(async () => new Response(null, { status: 204, headers: CORS })),
 })
 
+function timingSafeEqual(a: string, b: string) {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let index = 0; index < a.length; index += 1) {
+    diff |= a.charCodeAt(index) ^ b.charCodeAt(index)
+  }
+  return diff === 0
+}
+
 http.route({
   path: '/ingest/ms-forms',
   method: 'POST',
   handler: httpAction(async (ctx, request) => {
     const url = new URL(request.url)
     const sourceId = url.searchParams.get('source')
-    const key = url.searchParams.get('key') ?? request.headers.get('x-webhook-secret') ?? ''
     if (!sourceId) return json({ error: 'Missing source parameter' }, 400)
+    if (url.searchParams.has('key')) {
+      return json(
+        { error: 'Send the secret in the x-webhook-secret header, not the URL. A URL is written to logs and pasted into chat.' },
+        400,
+      )
+    }
+    const key = request.headers.get('x-webhook-secret') ?? ''
 
     let body: unknown
     try {
@@ -88,7 +103,10 @@ http.route({
 
     const secretInfo = await ctx.runQuery(internal.ingest.sourceSecret, { sourceId: sourceId as Id<'dataSources'> })
     if (!secretInfo) return json({ error: 'Data source not found' }, 404)
-    if (secretInfo.webhookSecret && secretInfo.webhookSecret !== key) return json({ error: 'Invalid webhook secret' }, 401)
+    if (secretInfo.webhookSecret) {
+      if (!key) return json({ error: 'Missing x-webhook-secret header' }, 401)
+      if (!timingSafeEqual(secretInfo.webhookSecret, key)) return json({ error: 'Invalid webhook secret' }, 401)
+    }
 
     try {
       const result = await ctx.runMutation(internal.ingest.ingestOne, {
