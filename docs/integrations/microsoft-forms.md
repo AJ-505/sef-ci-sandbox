@@ -152,6 +152,44 @@ A matched, classified response becomes a `signals` row. Signals feed the existin
 overview, analytics and alerting. High severity signals also open
 `riskIndicators`, which the early alert system already consumes.
 
+## In the app
+
+The Azure registration is set up once for the whole office. It is not repeated for
+each form.
+
+1. A director opens `Forms and sources`, then `Connect a source`.
+2. They choose `Microsoft Forms`, then `Set it up`.
+3. They enter the directory id, the application id and the object id of the
+   account that owns the forms. They save the connection.
+4. The connection is stored in the `formsConnections` table under the key
+   `microsoft_forms`. The client secret is not stored. It stays in the Convex
+   environment variable `MS_FORMS_CLIENT_SECRET`.
+5. The same panel then lists every form the registration can read, with the
+   answer count. Staff pick a form from the list, give it a name, and connect it.
+
+A source reads through the office connection. If the connection is missing or the
+secret is not set, the panel says so in plain words and offers the form id by
+hand as a fallback.
+
+The demo templates (`Try it with sample answers`) need no Azure setup at all. They
+are the fastest way to see the pipeline work.
+
+### Test the pull path without Azure
+
+`scripts/mock-forms-api.mjs` is a small stand in for the Forms REST API. It serves
+two forms, questions and responses that match the seeded student numbers.
+
+```bash
+pnpm exec node scripts/mock-forms-api.mjs            # http://127.0.0.1:8790
+ngrok http 8790                                      # Convex runs in the cloud
+pnpm exec convex env set MS_FORMS_CLIENT_SECRET mock-secret
+```
+
+Then point the office connection at the tunnel with `apiBaseUrl` and `tokenUrl`,
+for example with `pnpm exec convex import --table formsConnections --replace -y
+office.jsonl`. The `apiBaseUrl` and `tokenUrl` fields exist only for this test
+path. The app never shows them.
+
 ## Security and privacy
 
 - The sync runs server side in Convex. The app registration secret is a Convex

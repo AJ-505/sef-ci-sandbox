@@ -9,6 +9,9 @@ export interface FormsClientConfig {
   formId: string
 }
 
+export interface FormsOwnerConfig extends Omit<FormsClientConfig, 'formId'> {}
+export type FormsAuthConfig = Pick<FormsClientConfig, 'tokenUrl' | 'clientId' | 'clientSecret'>
+
 export interface FormsQuestion {
   id: string
   title: string
@@ -38,7 +41,7 @@ function ownerSegment(ownerType: 'user' | 'group'): string {
   return ownerType === 'group' ? 'groups' : 'users'
 }
 
-export async function getAccessToken(config: FormsClientConfig, fetchImpl: FetchFn = fetch): Promise<string> {
+export async function getAccessToken(config: FormsAuthConfig, fetchImpl: FetchFn = fetch): Promise<string> {
   const body = new URLSearchParams({
     client_id: config.clientId,
     client_secret: config.clientSecret,
@@ -190,7 +193,7 @@ export async function listResponses(
 }
 
 export async function listForms(
-  config: Omit<FormsClientConfig, 'formId'>,
+  config: FormsOwnerConfig,
   token: string,
   fetchImpl: FetchFn = fetch,
 ): Promise<Array<{ id: string; title: string; rowCount: number }>> {

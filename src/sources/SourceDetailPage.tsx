@@ -63,6 +63,17 @@ interface RecentResponse {
 	answers: Array<{ question: string; answer: string }>;
 }
 
+const CONFIG_LABELS: Record<string, string> = {
+	tenantId: "Directory id",
+	clientId: "Application id",
+	ownerId: "Forms owner",
+	formId: "Form id",
+	formTitle: "Form name",
+	secretRef: "Secret variable",
+	apiBaseUrl: "Forms API address",
+	tokenUrl: "Sign in address",
+};
+
 interface SourceDetail {
 	source: {
 		_id: string;
@@ -344,6 +355,9 @@ function ConnectionPanel({
 	source: SourceDetail["source"];
 	recent: RecentResponse[];
 }) {
+	const { data: office } = useQuery(
+		convexQuery(api.forms.officeConnection, {}),
+	);
 	const questions = new Map<string, MappedField>();
 	for (const response of recent) {
 		for (const answer of response.answers) {
@@ -351,10 +365,12 @@ function ConnectionPanel({
 				questions.set(answer.question, inferField(answer.question));
 		}
 	}
-	const configEntries = Object.entries(source.config).filter(
-		([key, value]) =>
-			Boolean(value) && value !== "user" && key !== "webhookSecret",
-	);
+	const configEntries = Object.entries(source.config)
+		.filter(
+			([key, value]) =>
+				Boolean(value) && key !== "ownerType" && key !== "webhookSecret",
+		)
+		.map(([key, value]) => [CONFIG_LABELS[key] ?? key, value] as const);
 
 	return (
 		<Panel>
@@ -385,6 +401,15 @@ function ConnectionPanel({
 							</div>
 						))
 					)}
+					{source.provider === "microsoft_forms" && !source.config.tenantId ? (
+						<p className="text-[11px] text-muted">
+							Read through the office Microsoft 365 connection
+							{office?.configured && office.ownerLabel
+								? ` (${office.ownerLabel})`
+								: ""}
+							. The client secret stays in the deployment environment.
+						</p>
+					) : null}
 				</div>
 				<div className="flex flex-col gap-1.5">
 					<p className="text-[11px] font-medium tracking-wide text-muted uppercase">

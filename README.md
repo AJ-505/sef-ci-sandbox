@@ -37,6 +37,19 @@ setup message instead of an empty screen.
 `.env.local` holds `CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL` and
 `VITE_CONVEX_SITE_URL`. `npx convex dev` writes it for you.
 
+## Connect Microsoft Forms
+
+The Microsoft Forms pull needs one Azure app registration for the whole office.
+Set the secret on the deployment, never in a file:
+
+```bash
+npx convex env set MS_FORMS_CLIENT_SECRET '<the app secret>'
+```
+
+Then open `Forms and sources`, click `Connect a source`, pick `Microsoft Forms`
+and click `Set it up`. See `docs/integrations/microsoft-forms.md` for the full
+walkthrough and for a way to test the pull path with no Azure account.
+
 ## If pages fail to load on your network
 
 Some networks advertise IPv6 addresses they cannot carry. The server then waits

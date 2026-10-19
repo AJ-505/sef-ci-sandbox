@@ -25,9 +25,9 @@ import {
 	Plus,
 	X,
 } from "@phosphor-icons/react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
 import {
 	Badge,
@@ -280,25 +280,21 @@ function TextInput({
 }
 
 const PROVIDER_ORDER: SourceProvider[] = [
+	"microsoft_forms",
 	"power_automate",
 	"csv_upload",
 	"manual",
-	"microsoft_forms",
 ];
 
 function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
-	const { token } = useActor();
-	const [provider, setProvider] = useState<SourceProvider>("power_automate");
+	const { token, actor } = useActor();
+	const [provider, setProvider] = useState<SourceProvider>("microsoft_forms");
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
 	const [touchpoint, setTouchpoint] =
 		useState<TouchpointKey>("student_affairs");
 	const [defaultDomain, setDefaultDomain] = useState<SignalDomain>("support");
-	const [tenantId, setTenantId] = useState("");
-	const [ownerId, setOwnerId] = useState("");
-	const [clientId, setClientId] = useState("");
-	const [formId, setFormId] = useState("");
-	const [secretRef, setSecretRef] = useState("MS_FORMS_CLIENT_SECRET");
+	const [form, setForm] = useState<{ id: string; title: string } | null>(null);
 	const [created, setCreated] = useState<{
 		id: string;
 		webhookSecret: string | null;
@@ -313,8 +309,7 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 
 	const canSubmit =
 		name.trim().length > 0 &&
-		(provider !== "microsoft_forms" ||
-			(tenantId && ownerId && clientId && formId));
+		(provider !== "microsoft_forms" || Boolean(form?.id.trim()));
 
 	function submit() {
 		if (!canSubmit) return;
@@ -328,15 +323,8 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 				touchpoint,
 				defaultDomain,
 				config:
-					provider === "microsoft_forms"
-						? {
-								tenantId: tenantId.trim(),
-								ownerType: "user",
-								ownerId: ownerId.trim(),
-								clientId: clientId.trim(),
-								formId: formId.trim(),
-								secretRef: secretRef.trim(),
-							}
+					provider === "microsoft_forms" && form
+						? { formId: form.id, formTitle: form.title || name.trim() }
 						: {},
 				fieldMapping: [],
 			},
@@ -444,42 +432,16 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 				</div>
 
 				{provider === "microsoft_forms" ? (
-					<div className="grid grid-cols-1 gap-3 rounded-md border border-dashed border-border p-3 md:grid-cols-2">
-						<p className="col-span-full text-[11px] text-muted">
-							From your Azure app registration. The client secret itself stays
-							in a Convex environment variable.
-						</p>
-						<TextInput
-							label="Tenant ID"
-							value={tenantId}
-							onChange={setTenantId}
-							placeholder="Contoso tenant GUID"
-						/>
-						<TextInput
-							label="Owner ID (Entra object ID)"
-							value={ownerId}
-							onChange={setOwnerId}
-							placeholder="Form owner user GUID"
-						/>
-						<TextInput
-							label="Client ID"
-							value={clientId}
-							onChange={setClientId}
-							placeholder="App registration client ID"
-						/>
-						<TextInput
-							label="Form ID"
-							value={formId}
-							onChange={setFormId}
-							placeholder="Forms response page id"
-						/>
-						<TextInput
-							label="Secret env var"
-							value={secretRef}
-							onChange={setSecretRef}
-							placeholder="MS_FORMS_CLIENT_SECRET"
-						/>
-					</div>
+					<MicrosoftFormsPick
+						canSetUp={actor.layer !== "officer"}
+						value={form}
+						onChange={(picked) => {
+							setForm(picked);
+							setName((current) =>
+								current.trim().length === 0 ? picked.title : current,
+							);
+						}}
+					/>
 				) : null}
 
 				<div className="flex flex-wrap items-center justify-between gap-2">
@@ -522,6 +484,319 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 				) : null}
 			</PanelBody>
 		</Panel>
+	);
+}
+
+interface OfficeConnection {
+	configured: boolean;
+	ownerLabel?: string;
+	secretRef: string;
+	secretPresent: boolean;
+}
+
+function MicrosoftFormsPick({
+	canSetUp,
+	value,
+	onChange,
+}: {
+	canSetUp: boolean;
+	value: { id: string; title: string } | null;
+	onChange: (picked: { id: string; title: string }) => void;
+}) {
+	const { data } = useQuery(convexQuery(api.forms.officeConnection, {}));
+	const connection = data as OfficeConnection | undefined;
+
+	if (!connection) {
+		return (
+			<Shell>
+				<p className="text-xs text-muted">Checking the office connection.</p>
+			</Shell>
+		);
+	}
+	if (!connection.configured) {
+		return <FormsOfficeSetup canSetUp={canSetUp} connection={connection} />;
+	}
+	return (
+		<FormChooser connection={connection} value={value} onChange={onChange} />
+	);
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+	return (
+		<div className="flex flex-col gap-3 rounded-md border border-dashed border-border p-3">
+			{children}
+		</div>
+	);
+}
+
+function FormsOfficeSetup({
+	canSetUp,
+	connection,
+}: {
+	canSetUp: boolean;
+	connection: OfficeConnection;
+}) {
+	const { token } = useActor();
+	const save = useMutation({
+		mutationFn: useConvexMutation(api.forms.saveOfficeConnection),
+	});
+	const [open, setOpen] = useState(false);
+	const [tenantId, setTenantId] = useState("");
+	const [clientId, setClientId] = useState("");
+	const [ownerId, setOwnerId] = useState("");
+	const [ownerLabel, setOwnerLabel] = useState("Student Affairs forms account");
+	const [ownerType, setOwnerType] = useState<"user" | "group">("user");
+	const [copied, setCopied] = useState(false);
+
+	const canSave =
+		tenantId.trim().length > 0 &&
+		clientId.trim().length > 0 &&
+		ownerId.trim().length > 0;
+
+	const envCommand = `npx convex env set ${connection.secretRef} <the client secret>`;
+
+	if (!canSetUp) {
+		return (
+			<Shell>
+				<p className="text-xs text-muted">
+					Microsoft Forms is not switched on yet. Ask the Director&apos;s office
+					to set it up once, then every form here can be picked from a list.
+				</p>
+			</Shell>
+		);
+	}
+
+	return (
+		<Shell>
+			<div className="flex items-start justify-between gap-3">
+				<p className="text-xs text-muted">
+					Every Microsoft Form is read through one office connection. It is set
+					up once, then anyone can pick a form from the list.
+				</p>
+				<Button
+					variant="outline"
+					className="shrink-0"
+					onClick={() => setOpen((current) => !current)}
+				>
+					{open ? "Close" : "Set it up"}
+				</Button>
+			</div>
+
+			{open ? (
+				<div className="flex flex-col gap-3 border-t border-border pt-3">
+					<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+						<TextInput
+							label="Directory (tenant) id"
+							value={tenantId}
+							onChange={setTenantId}
+							placeholder="From the Azure app registration"
+						/>
+						<TextInput
+							label="Application (client) id"
+							value={clientId}
+							onChange={setClientId}
+							placeholder="From the Azure app registration"
+						/>
+						<TextInput
+							label="Forms owner object id"
+							value={ownerId}
+							onChange={setOwnerId}
+							placeholder="Entra object id of the account that owns the forms"
+						/>
+						<div className="flex flex-col gap-1">
+							<span className="text-[11px] font-medium tracking-wide text-muted uppercase">
+								Owner is
+							</span>
+							<Select
+								ariaLabel="Owner is"
+								value={ownerType}
+								onChange={(next) => setOwnerType(next as "user" | "group")}
+								options={[
+									{ value: "user", label: "One account" },
+									{ value: "group", label: "A shared mailbox or group" },
+								]}
+								className="h-9"
+							/>
+						</div>
+						<TextInput
+							label="Name staff will see"
+							value={ownerLabel}
+							onChange={setOwnerLabel}
+							placeholder="Student Affairs forms account"
+						/>
+					</div>
+
+					<div className="flex flex-col gap-1.5 rounded-md border border-border bg-panel-muted p-2.5">
+						<p className="text-[11px] text-muted">
+							The client secret stays out of this screen. It lives in the
+							deployment environment variable{" "}
+							<code className="text-ink-soft">{connection.secretRef}</code>
+							{connection.secretPresent
+								? " and it is set."
+								: " and it is not set yet."}
+						</p>
+						<code className="break-all text-[11px] text-ink-soft">
+							{envCommand}
+						</code>
+						<Button
+							className="w-fit"
+							onClick={async () => {
+								try {
+									await navigator.clipboard.writeText(envCommand);
+									setCopied(true);
+									setTimeout(() => setCopied(false), 1500);
+								} catch {
+									setCopied(false);
+								}
+							}}
+						>
+							<Copy size={14} />
+							{copied ? "Copied" : "Copy the command"}
+						</Button>
+					</div>
+
+					<div className="flex items-center gap-2">
+						<Button
+							variant="primary"
+							disabled={!canSave || save.isPending}
+							onClick={() =>
+								save.mutate({
+									token,
+									tenantId: tenantId.trim(),
+									clientId: clientId.trim(),
+									ownerType,
+									ownerId: ownerId.trim(),
+									ownerLabel: ownerLabel.trim(),
+								})
+							}
+						>
+							{save.isPending ? "Saving" : "Save the connection"}
+						</Button>
+						{save.isError ? (
+							<p className="text-xs text-risk-high">
+								Could not save. Only the Director&apos;s office can set this up.
+							</p>
+						) : null}
+					</div>
+				</div>
+			) : null}
+		</Shell>
+	);
+}
+
+function FormChooser({
+	connection,
+	value,
+	onChange,
+}: {
+	connection: OfficeConnection;
+	value: { id: string; title: string } | null;
+	onChange: (picked: { id: string; title: string }) => void;
+}) {
+	const { token } = useActor();
+	const load = useMutation({
+		mutationFn: useConvexAction(api.forms.availableForms),
+	});
+	const { mutate } = load;
+	const [manual, setManual] = useState(false);
+
+	useEffect(() => {
+		mutate({ token });
+	}, [mutate, token]);
+
+	const result = load.data as
+		| {
+				ok: true;
+				ownerLabel: string;
+				forms: Array<{ id: string; title: string; rowCount: number }>;
+		  }
+		| { ok: false; message: string; detail: string }
+		| undefined;
+	const forms = result?.ok ? result.forms : [];
+	const options = [
+		{
+			value: "",
+			label: load.isPending ? "Reading the forms" : "Choose a form",
+		},
+		...(value && !forms.some((item) => item.id === value.id)
+			? [{ value: value.id, label: value.title || value.id }]
+			: []),
+		...forms.map((item) => ({
+			value: item.id,
+			label: `${item.title} (${item.rowCount} answers)`,
+		})),
+	];
+
+	return (
+		<Shell>
+			<div className="flex items-start justify-between gap-3">
+				<p className="text-xs text-muted">
+					Reading every form on{" "}
+					<span className="text-ink-soft">{connection.ownerLabel}</span>.
+				</p>
+				<Button
+					variant="ghost"
+					className="shrink-0"
+					disabled={load.isPending}
+					onClick={() => mutate({ token })}
+				>
+					<ArrowsClockwise size={14} />
+					{load.isPending ? "Reading" : "Refresh"}
+				</Button>
+			</div>
+
+			{manual ? (
+				<TextInput
+					label="Form id"
+					value={value?.id ?? ""}
+					onChange={(next) => onChange({ id: next.trim(), title: "" })}
+					placeholder="Paste the form id"
+				/>
+			) : (
+				<div className="flex flex-col gap-1">
+					<span className="text-[11px] font-medium tracking-wide text-muted uppercase">
+						Microsoft Form
+					</span>
+					<Select
+						ariaLabel="Microsoft Form"
+						value={value?.id ?? ""}
+						onChange={(next) => {
+							const picked = forms.find((item) => item.id === next);
+							if (picked) onChange({ id: picked.id, title: picked.title });
+						}}
+						options={options}
+						className="h-9"
+					/>
+				</div>
+			)}
+
+			{load.isError ? (
+				<p className="text-xs text-risk-high">
+					Could not read the forms. Refresh, or paste the form id by hand.
+				</p>
+			) : null}
+
+			{result && !result.ok ? (
+				<div className="flex flex-col gap-1">
+					<p className="text-xs text-risk-high">{result.message}</p>
+					{result.detail ? (
+						<p className="text-[11px] text-muted">{result.detail}</p>
+					) : null}
+					<p className="text-[11px] text-muted">
+						Check the office connection, then refresh, or paste the form id by
+						hand.
+					</p>
+				</div>
+			) : null}
+
+			<button
+				type="button"
+				onClick={() => setManual((current) => !current)}
+				className="w-fit text-[11px] text-muted underline hover:text-ink"
+			>
+				{manual ? "Pick from the list instead" : "Enter the form id by hand"}
+			</button>
+		</Shell>
 	);
 }
 

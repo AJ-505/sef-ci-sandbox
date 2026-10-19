@@ -309,6 +309,19 @@ export default defineSchema({
     .index('by_touchpoint', ['touchpoint'])
     .index('by_created_at', ['createdAt']),
 
+  formsConnections: defineTable({
+    key: v.string(),
+    tenantId: v.string(),
+    clientId: v.string(),
+    ownerType: v.union(v.literal('user'), v.literal('group')),
+    ownerId: v.string(),
+    ownerLabel: v.string(),
+    secretRef: v.string(),
+    apiBaseUrl: v.optional(v.string()),
+    tokenUrl: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index('by_key', ['key']),
+
   sourceResponses: defineTable({
     sourceId: v.id('dataSources'),
     externalId: v.string(),

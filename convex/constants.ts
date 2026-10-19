@@ -612,7 +612,7 @@ export const SOURCE_PROVIDER_LABELS: Record<SourceProvider, string> = {
 }
 
 export const SOURCE_PROVIDER_DESCRIPTIONS: Record<SourceProvider, string> = {
-  microsoft_forms: 'Scheduled pull from the Microsoft Forms API using one Azure app registration.',
+  microsoft_forms: 'Pull every answer from your Microsoft Forms, on a schedule.',
   power_automate: 'Real time push from a Power Automate flow to a private webhook.',
   csv_upload: 'Upload an export for backfill or for forms with no API access.',
   manual: 'Enter a response by hand when no channel is available.',
