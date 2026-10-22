@@ -1,4 +1,5 @@
 import {
+	ArrowsLeftRight,
 	Bell,
 	Buildings,
 	ChartLineUp,
@@ -13,7 +14,6 @@ import {
 	Moon,
 	NotePencil,
 	PlugsConnected,
-	SignOut,
 	SquaresFour,
 	Sun,
 	Tray,
@@ -105,7 +105,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 								</Button>
 								<Brand compact />
 							</div>
-							<ThemeToggle iconOnly />
+							<div className="flex items-center gap-1">
+								<SwitchProfileButton compact />
+								<ThemeToggle iconOnly />
+							</div>
 						</div>
 					</header>
 					<main className="min-w-0 flex-1">{children}</main>
@@ -250,25 +253,38 @@ function Brand({ compact = false }: { compact?: boolean }) {
 }
 
 function ViewerCard() {
-	const { actor, signOut } = useActor();
+	const { actor } = useActor();
 	return (
-		<div className="mb-2 flex items-center gap-2 rounded-md px-2 py-1.5">
-			<Avatar name={actor.fullName} size={28} />
-			<div className="min-w-0 flex-1">
-				<p className="truncate text-xs font-medium text-ink">
-					{actor.fullName}
-				</p>
-				<p className="truncate text-[10px] text-muted">{actor.title}</p>
+		<div className="mb-2">
+			<div className="flex items-center gap-2 px-2 py-1.5">
+				<Avatar name={actor.fullName} size={28} />
+				<div className="min-w-0 flex-1">
+					<p className="truncate text-xs font-medium text-ink">
+						{actor.fullName}
+					</p>
+					<p className="truncate text-[10px] text-muted">{actor.title}</p>
+				</div>
 			</div>
-			<Button
-				variant="ghost"
-				className="size-7 shrink-0 p-0"
-				aria-label="Sign out"
-				onClick={() => void signOut()}
-			>
-				<SignOut size={15} />
-			</Button>
+			<SwitchProfileButton />
 		</div>
+	);
+}
+
+function SwitchProfileButton({ compact = false }: { compact?: boolean }) {
+	const { signOut } = useActor();
+	return (
+		<Button
+			variant={compact ? "ghost" : "outline"}
+			onClick={() => void signOut()}
+			aria-label="Switch profile"
+			title="Sign out and pick a different person"
+			className={
+				compact ? "size-8 shrink-0 p-0" : "mt-1 w-full justify-center gap-1.5"
+			}
+		>
+			<ArrowsLeftRight size={compact ? 17 : 13} />
+			{compact ? null : "Switch profile"}
+		</Button>
 	);
 }
 

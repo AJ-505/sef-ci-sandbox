@@ -5,6 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import {
 	createContext,
 	useContext,
+	useEffect,
 	useMemo,
 	useSyncExternalStore,
 } from "react";
@@ -106,14 +107,20 @@ function SignedIn({
 		mutationFn: useConvexMutation(convexApi.session.signOut),
 	});
 
+	useEffect(() => {
+		if (!actor) signOutOfSession();
+	}, [actor]);
+
 	const value = useMemo<SessionValue | null>(() => {
 		if (!actor) return null;
 		return {
 			actor,
 			token,
 			signOut: async () => {
-				await signOut.mutateAsync({ token });
 				writeToken(null);
+				try {
+					await signOut.mutateAsync({ token });
+				} catch {}
 			},
 		};
 	}, [actor, token, signOut]);

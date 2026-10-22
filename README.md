@@ -15,8 +15,9 @@ numbers for a period into a printable summary for management.
 - **Reports** shows a printable summary for management over a period you pick.
 - **Forms and sources** connects Microsoft Forms and shows what each answer means.
 
-The picker at the foot of the sidebar sets who you are acting as, so queues and
-buttons follow your level. The planned structure is in
+Use **Switch profile** at the foot of the sidebar to sign out and choose the
+person whose desk you are sitting at, so queues and buttons follow your level.
+The planned structure is in
 [docs/product-structure.md](docs/product-structure.md).
 
 ## Run it locally
