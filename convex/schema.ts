@@ -5,11 +5,12 @@ import {
   alertStatus,
   clubCategory,
   councilPosition,
-  electionStatus,
   eventType,
   gender,
   housingIssueStatus,
   housingIssueType,
+  importBatchStatus,
+  ingestionRunStatus,
   issueEventKind,
   logCategory,
   logVisibility,
@@ -189,6 +190,7 @@ export default defineSchema({
     studentId: v.id('students'),
     requestedFocus: v.string(),
     reason: v.string(),
+    outcome: v.optional(v.string()),
     status: mentorshipRequestStatus,
     createdAt: v.number(),
   })
@@ -244,13 +246,12 @@ export default defineSchema({
   elections: defineTable({
     title: v.string(),
     academicYear: v.string(),
-    status: electionStatus,
     nominationsOpenAt: v.number(),
     votingOpensAt: v.number(),
     votingClosesAt: v.number(),
     eligibleVoters: v.number(),
     ballotsCast: v.number(),
-  }).index('by_status', ['status']),
+  }),
 
   candidates: defineTable({
     electionId: v.id('elections'),
@@ -344,6 +345,8 @@ export default defineSchema({
       matchedTerms: v.array(v.string()),
     }),
     matchedStudentId: v.optional(v.id('students')),
+    linkedAt: v.optional(v.number()),
+    linkedByStaffId: v.optional(v.id('staff')),
     status: responseStatus,
     ingestedAt: v.number(),
   })
@@ -373,7 +376,7 @@ export default defineSchema({
   ingestionRuns: defineTable({
     sourceId: v.id('dataSources'),
     trigger: v.string(),
-    status: v.string(),
+    status: ingestionRunStatus,
     startedAt: v.number(),
     finishedAt: v.optional(v.number()),
     fetched: v.number(),
@@ -481,7 +484,7 @@ export default defineSchema({
   importBatches: defineTable({
     sourceId: v.optional(v.id('dataSources')),
     fileName: v.string(),
-    status: v.string(),
+    status: importBatchStatus,
     rows: v.number(),
     applied: v.number(),
     skipped: v.number(),

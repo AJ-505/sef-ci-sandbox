@@ -5,6 +5,7 @@ import {
 	TOUCHPOINT_LABELS,
 	UNIT_LABELS,
 } from "@convex/constants";
+import { issueStepsFor } from "@convex/states";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { ArrowLeft } from "@phosphor-icons/react";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
@@ -131,6 +132,7 @@ function Fact({
 
 const EVENT_WORDS: Record<Detail["history"][number]["kind"], string> = {
 	assigned: "Gave it to",
+	reassigned: "Handed it to",
 	started: "Started work",
 	escalated: "Moved it up to",
 	returned: "Sent it back with a decision to",
@@ -269,15 +271,19 @@ const STEP_LABELS: Record<Step, string> = {
 	note: "Add a note",
 };
 
+/**
+ * The steps on offer come from the same table the server checks, so a button
+ * that is here is a move the server will accept.
+ */
 function stepsFor(actor: Actor, issue: Issue): Array<Step> {
-	const steps: Array<Step> = [];
-	if (actor.layer !== "officer") steps.push("assign");
-	if (issue.status !== "in_progress") steps.push("start");
-	steps.push("resolve");
-	if (issue.layer !== "vc") steps.push("escalate");
-	if (actor.layer === "vc" && issue.layer === "vc") steps.push("decide");
-	steps.push("note");
-	return steps;
+	return issueStepsFor(
+		{ _id: actor._id, layer: actor.layer },
+		{
+			status: issue.status,
+			layer: issue.layer,
+			assignedStaffId: issue.staffId,
+		},
+	);
 }
 
 function NextStep({ issue }: { issue: Issue }) {

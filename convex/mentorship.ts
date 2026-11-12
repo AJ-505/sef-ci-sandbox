@@ -1,8 +1,9 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import { requireUnitOrOffice } from './auth'
 import { mutation, query } from './_generated/server'
 import type { Id } from './_generated/dataModel'
 import { mentorshipRequestStatus } from './constants'
+import { canMoveMentorAssignment, canMoveMentorRequest, mentorStatusOf } from './states'
 
 export const hubSummary = query({
   args: {},
@@ -11,8 +12,16 @@ export const hubSummary = query({
     const assignments = await ctx.db.query('mentorAssignments').collect()
     const requests = await ctx.db.query('mentorRequests').collect()
 
+    const activeByMentor = new Map<Id<'mentors'>, number>()
+    for (const assignment of assignments) {
+      if (assignment.status !== 'active') continue
+      activeByMentor.set(assignment.mentorId, (activeByMentor.get(assignment.mentorId) ?? 0) + 1)
+    }
+
     const activePairings = assignments.filter((assignment) => assignment.status === 'active').length
-    const availableMentors = mentors.filter((mentor) => mentor.status === 'available').length
+    const availableMentors = mentors.filter(
+      (mentor) => mentorStatusOf(mentor, activeByMentor.get(mentor._id) ?? 0) === 'available',
+    ).length
     const waitlist = requests.filter((request) => request.status === 'pending').length
     const totalCapacity = mentors.reduce((sum, mentor) => sum + mentor.capacity, 0)
 
@@ -51,7 +60,7 @@ export const mentorDirectory = query({
           role: mentor.role,
           expertise: mentor.expertise,
           capacity: mentor.capacity,
-          status: mentor.status,
+          status: mentorStatusOf(mentor, activePairings),
           activePairings,
           remainingCapacity: Math.max(0, mentor.capacity - activePairings),
         }
@@ -110,6 +119,7 @@ export const assignments = query({
         focus: row.focus,
         notes: row.notes,
         sessions: row.sessions,
+        status: row.status,
         requestedAt: row.requestedAt,
         lastSessionAt: row.lastSessionAt ?? null,
       }))
@@ -122,20 +132,22 @@ export const assignMentor = mutation({
   handler: async (ctx, { token, requestId, mentorId }) => {
     await requireUnitOrOffice(ctx, token, 'mentoring', 'match a mentor')
     const request = await ctx.db.get(requestId)
-    if (!request) throw new Error('Mentor request not found')
-    if (request.status !== 'pending') throw new Error('Mentor request is no longer open')
+    if (!request) throw new ConvexError('Mentor request not found.')
+    if (!canMoveMentorRequest(request.status, 'matched')) {
+      throw new ConvexError('Mentor request is no longer open.')
+    }
 
     const mentor = await ctx.db.get(mentorId)
-    if (!mentor) throw new Error('Mentor not found')
-    if (mentor.status === 'inactive') throw new Error('Mentor is inactive')
+    if (!mentor) throw new ConvexError('Mentor not found.')
+    if (mentor.status === 'inactive') throw new ConvexError('Mentor is inactive.')
 
     const existing = await ctx.db
       .query('mentorAssignments')
       .withIndex('by_mentor', (q) => q.eq('mentorId', mentorId))
       .collect()
     const activePairings = existing.filter((assignment) => assignment.status === 'active').length
-    if (mentor.status === 'at_capacity' || activePairings >= mentor.capacity) {
-      throw new Error('Mentor is at capacity')
+    if (activePairings >= mentor.capacity) {
+      throw new ConvexError('Mentor is at capacity.')
     }
 
     await ctx.db.patch(requestId, { status: 'matched' })
@@ -153,18 +165,71 @@ export const assignMentor = mutation({
   },
 })
 
+/**
+ * A request that cannot be met is declined, and the reason is kept. A
+ * request that is still open can only be matched or declined.
+ */
+export const declineRequest = mutation({
+  args: { token: v.string(), requestId: v.id('mentorRequests'), reason: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { token, requestId, reason }) => {
+    await requireUnitOrOffice(ctx, token, 'mentoring', 'decline a mentor request')
+    const request = await ctx.db.get(requestId)
+    if (!request) throw new ConvexError('Mentor request not found.')
+    if (!canMoveMentorRequest(request.status, 'declined')) {
+      throw new ConvexError('This request has already been dealt with.')
+    }
+    await ctx.db.patch(requestId, {
+      status: 'declined',
+      outcome: reason?.trim() ? reason.trim() : undefined,
+    })
+    return null
+  },
+})
+
+/**
+ * A pairing moves from matched to active when the first meeting is written
+ * down, and from active to completed when it ends. Nothing else is allowed.
+ */
 export const setAssignmentStatus = mutation({
   args: { token: v.string(), assignmentId: v.id('mentorAssignments'), status: mentorshipRequestStatus },
+  returns: v.null(),
   handler: async (ctx, { token, assignmentId, status }) => {
     await requireUnitOrOffice(ctx, token, 'mentoring', 'change a mentor match')
     const assignment = await ctx.db.get(assignmentId)
-    if (!assignment) throw new Error('Assignment not found')
+    if (!assignment) throw new ConvexError('Assignment not found.')
+    if (!canMoveMentorAssignment(assignment.status, status)) {
+      throw new ConvexError(`A pairing that is ${assignment.status.replace('_', ' ')} cannot be made ${status.replace('_', ' ')}.`)
+    }
 
     await ctx.db.patch(assignmentId, {
       status,
-      ...(status === 'completed' ? { completedAt: Date.now() } : {}),
+      completedAt: status === 'completed' ? Date.now() : undefined,
     })
 
-    return { assignmentId, status }
+    return null
+  },
+})
+
+/**
+ * A meeting that was written down. The count of sessions is the truth about
+ * a pairing, and a pairing that has had a meeting is an active pairing.
+ */
+export const logSession = mutation({
+  args: { token: v.string(), assignmentId: v.id('mentorAssignments') },
+  returns: v.null(),
+  handler: async (ctx, { token, assignmentId }) => {
+    await requireUnitOrOffice(ctx, token, 'mentoring', 'record a mentoring session')
+    const assignment = await ctx.db.get(assignmentId)
+    if (!assignment) throw new ConvexError('Assignment not found.')
+    if (assignment.status === 'completed' || assignment.status === 'declined') {
+      throw new ConvexError('This pairing is closed.')
+    }
+    await ctx.db.patch(assignmentId, {
+      sessions: assignment.sessions + 1,
+      lastSessionAt: Date.now(),
+      status: assignment.status === 'matched' ? 'active' : assignment.status,
+    })
+    return null
   },
 })

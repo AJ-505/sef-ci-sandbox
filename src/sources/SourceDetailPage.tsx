@@ -36,6 +36,7 @@ import {
 	PanelHeader,
 	RiskBadge,
 } from "@/design-system/ui";
+import { errorText } from "@/lib/errors";
 import { formatCompact, formatPercent, relativeTime } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { DOMAIN_COLOR_VAR } from "@/lib/risk";
@@ -234,19 +235,22 @@ function SourceActions({ source }: { source: SourceDetail["source"] }) {
 	const reprocess = useMutation({
 		mutationFn: useConvexMutation(api.dataSources.reprocess),
 	});
-	const update = useMutation({
-		mutationFn: useConvexMutation(api.dataSources.update),
+	const pause = useMutation({
+		mutationFn: useConvexMutation(api.dataSources.pauseSource),
+	});
+	const resume = useMutation({
+		mutationFn: useConvexMutation(api.dataSources.resumeSource),
 	});
 	const paused = source.status === "paused";
 
 	return (
 		<div className="flex items-center gap-2">
 			<Button
+				disabled={pause.isPending || resume.isPending}
 				onClick={() =>
-					update.mutate({
+					(paused ? resume : pause).mutate({
 						token,
 						sourceId: source._id as never,
-						status: paused ? "connected" : "paused",
 					})
 				}
 			>
@@ -265,11 +269,21 @@ function SourceActions({ source }: { source: SourceDetail["source"] }) {
 			<Button
 				variant="primary"
 				onClick={() => sync.mutate({ token, sourceId: source._id as never })}
-				disabled={sync.isPending}
+				disabled={sync.isPending || paused}
+				title={
+					paused
+						? "Resume this source before syncing it"
+						: "Sync this source now"
+				}
 			>
 				<ArrowsClockwise size={14} />
 				{sync.isPending ? "Syncing" : "Sync now"}
 			</Button>
+			{sync.error || pause.error || resume.error ? (
+				<span className="text-xs text-risk-critical">
+					{errorText(sync.error ?? pause.error ?? resume.error)}
+				</span>
+			) : null}
 		</div>
 	);
 }

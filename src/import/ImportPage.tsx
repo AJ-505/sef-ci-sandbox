@@ -22,6 +22,7 @@ import { formatNumber, formatPercent } from "@/lib/format";
 import { api, convexQuery } from "@/lib/queries";
 import { useActor } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
+import { type ColumnMapping, NO_COLUMNS, previewIsCurrent } from "./mapping";
 
 const SAMPLE = `Student Number,Classes Attended,Classes Held
 PAU/2025/0064,41,48
@@ -56,11 +57,11 @@ export function ImportPage() {
 	const [csv, setCsv] = useState("");
 	const [fileName, setFileName] = useState<string | null>(null);
 	const [period, setPeriod] = useState(defaultPeriod());
-	const [numberColumn, setNumberColumn] = useState("");
-	const [percentColumn, setPercentColumn] = useState("");
-	const [attendedColumn, setAttendedColumn] = useState("");
-	const [totalColumn, setTotalColumn] = useState("");
+	const [columns, setColumns] = useState<ColumnMapping>(NO_COLUMNS);
 	const [preview, setPreview] = useState<Preview | null>(null);
+	const [previewMapping, setPreviewMapping] = useState<ColumnMapping | null>(
+		null,
+	);
 	const [result, setResult] = useState<string | null>(null);
 	const fileInput = useRef<HTMLInputElement>(null);
 
@@ -75,15 +76,30 @@ export function ImportPage() {
 
 	const canPreview =
 		csv.trim().length > 0 &&
-		numberColumn.length > 0 &&
-		(percentColumn.length > 0 ||
-			(attendedColumn.length > 0 && totalColumn.length > 0));
+		columns.numberColumn.length > 0 &&
+		(columns.percentColumn.length > 0 ||
+			(columns.attendedColumn.length > 0 && columns.totalColumn.length > 0));
+
+	const previewIsStale =
+		preview !== null && !previewIsCurrent(previewMapping, columns);
+	const canSave = preview !== null && !previewIsStale;
+
+	function clearPreview() {
+		setPreview(null);
+		setPreviewMapping(null);
+	}
+
+	function setColumn(key: keyof ColumnMapping, value: string) {
+		setColumns((current) => ({ ...current, [key]: value }));
+		clearPreview();
+		setResult(null);
+	}
 
 	async function onFile(file: File) {
 		const text = await file.text();
 		setCsv(text);
 		setFileName(file.name);
-		setPreview(null);
+		clearPreview();
 		setResult(null);
 		const guessed = guessHeaders(text);
 		applyGuesses(guessed);
@@ -94,26 +110,29 @@ export function ImportPage() {
 			list.find((header) =>
 				words.some((word) => header.toLowerCase().includes(word)),
 			) ?? "";
-		setNumberColumn(
-			(current) => current || find("student number", "matric", "reg no", "id"),
-		);
-		setPercentColumn((current) => current || find("percent", "%", "rate"));
-		setAttendedColumn(
-			(current) => current || find("attended", "present", "held by"),
-		);
-		setTotalColumn((current) => current || find("held", "total", "classes"));
+		setColumns((current) => ({
+			numberColumn:
+				current.numberColumn ||
+				find("student number", "matric", "reg no", "id"),
+			percentColumn: current.percentColumn || find("percent", "%", "rate"),
+			attendedColumn:
+				current.attendedColumn || find("attended", "present", "held by"),
+			totalColumn: current.totalColumn || find("held", "total", "classes"),
+		}));
 	}
 
 	async function loadSample() {
 		setCsv(SAMPLE);
 		setFileName("sample-sims-attendance.csv");
-		setPreview(null);
+		clearPreview();
 		setResult(null);
 		const guessed = guessHeaders(SAMPLE);
-		setNumberColumn(guessed[0] ?? "");
-		setPercentColumn("");
-		setAttendedColumn(guessed[1] ?? "");
-		setTotalColumn(guessed[2] ?? "");
+		setColumns({
+			numberColumn: guessed[0] ?? "",
+			percentColumn: "",
+			attendedColumn: guessed[1] ?? "",
+			totalColumn: guessed[2] ?? "",
+		});
 	}
 
 	async function doPreview() {
@@ -121,12 +140,13 @@ export function ImportPage() {
 		const data = await runPreview.mutateAsync({
 			token,
 			csv,
-			studentNumberColumn: numberColumn,
-			attendedColumn: attendedColumn || undefined,
-			totalColumn: totalColumn || undefined,
-			percentageColumn: percentColumn || undefined,
+			studentNumberColumn: columns.numberColumn,
+			attendedColumn: columns.attendedColumn || undefined,
+			totalColumn: columns.totalColumn || undefined,
+			percentageColumn: columns.percentColumn || undefined,
 		});
 		setPreview(data as Preview);
+		setPreviewMapping(columns);
 	}
 
 	async function doCommit() {
@@ -134,15 +154,15 @@ export function ImportPage() {
 			token,
 			csv,
 			period,
-			studentNumberColumn: numberColumn,
-			attendedColumn: attendedColumn || undefined,
-			totalColumn: totalColumn || undefined,
-			percentageColumn: percentColumn || undefined,
+			studentNumberColumn: columns.numberColumn,
+			attendedColumn: columns.attendedColumn || undefined,
+			totalColumn: columns.totalColumn || undefined,
+			percentageColumn: columns.percentColumn || undefined,
 		});
 		setResult(
 			`Saved ${formatNumber(data.saved)} new rows and updated ${formatNumber(data.updated)}. ${formatNumber(data.belowFloor)} students are below ${rule.floor}%, and ${formatNumber(data.opened)} new concerns were opened.`,
 		);
-		setPreview(null);
+		clearPreview();
 		setCsv("");
 		setFileName(null);
 	}
@@ -188,7 +208,7 @@ export function ImportPage() {
 								value={csv}
 								onChange={(event) => {
 									setCsv(event.target.value);
-									setPreview(null);
+									clearPreview();
 									setResult(null);
 								}}
 								rows={6}
@@ -208,28 +228,28 @@ export function ImportPage() {
 							<ColumnPick
 								label="Student number"
 								headers={headers}
-								value={numberColumn}
-								onChange={setNumberColumn}
+								value={columns.numberColumn}
+								onChange={(value) => setColumn("numberColumn", value)}
 							/>
 							<ColumnPick
 								label="Percentage (or use the two below)"
 								headers={headers}
-								value={percentColumn}
-								onChange={setPercentColumn}
+								value={columns.percentColumn}
+								onChange={(value) => setColumn("percentColumn", value)}
 								allowNone
 							/>
 							<ColumnPick
 								label="Classes attended"
 								headers={headers}
-								value={attendedColumn}
-								onChange={setAttendedColumn}
+								value={columns.attendedColumn}
+								onChange={(value) => setColumn("attendedColumn", value)}
 								allowNone
 							/>
 							<ColumnPick
 								label="Classes held"
 								headers={headers}
-								value={totalColumn}
-								onChange={setTotalColumn}
+								value={columns.totalColumn}
+								onChange={(value) => setColumn("totalColumn", value)}
 								allowNone
 							/>
 							<label className="flex flex-col gap-1 sm:col-span-2">
@@ -255,11 +275,18 @@ export function ImportPage() {
 								</Button>
 								<Button
 									variant="primary"
-									disabled={!preview || commit.isPending}
+									disabled={!canSave || commit.isPending}
 									onClick={() => void doCommit()}
 								>
 									Save {preview ? `${preview.matched.length} rows` : ""}
 								</Button>
+								{previewIsStale ? (
+									<span className="flex items-center gap-1.5 text-xs text-risk-critical">
+										<WarningCircle size={14} />
+										The columns changed since you looked. Look again before you
+										save.
+									</span>
+								) : null}
 								{runPreview.error || commit.error ? (
 									<span className="flex items-center gap-1.5 text-xs text-risk-critical">
 										<WarningCircle size={14} />

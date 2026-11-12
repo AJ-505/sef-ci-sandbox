@@ -1,6 +1,7 @@
 import type { api } from "@convex/_generated/api";
 import type { Severity, StaffLayer } from "@convex/constants";
 import { UNIT_LABELS } from "@convex/constants";
+import { mayHandle as mayHandleIssue } from "@convex/states";
 import { Link } from "@tanstack/react-router";
 import type { FunctionReturnType } from "convex/server";
 import { Avatar, cx, RiskBadge } from "@/design-system/ui";
@@ -32,8 +33,14 @@ const LAYER_RANK: Record<StaffLayer, number> = {
 export type Viewer = { _id: string; layer: StaffLayer };
 
 export function canHandle(actor: Viewer, issue: Issue) {
-	if (actor.layer === "officer") return issue.staffId === actor._id;
-	return LAYER_RANK[actor.layer] >= LAYER_RANK[issue.layer];
+	return mayHandleIssue(
+		{ _id: actor._id, layer: actor.layer },
+		{
+			status: issue.status,
+			layer: issue.layer,
+			assignedStaffId: issue.staffId,
+		},
+	);
 }
 
 export function canAssignTo(actor: Viewer, member: Staff) {

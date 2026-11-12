@@ -1,4 +1,5 @@
 import { internalMutation } from './_generated/server'
+import type { Doc } from './_generated/dataModel'
 
 const BATCH = 200
 
@@ -30,5 +31,36 @@ export const linkSignalsToLogs = internalMutation({
       linked += 1
     }
     return { scanned, linked, total: signals.length }
+  },
+})
+
+/**
+ * Fields that older versions of the app stored and nothing reads now. They
+ * are removed once, so that the schema can leave them behind.
+ */
+export const dropStaleFields = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const sources = await ctx.db.query('dataSources').collect()
+    let clearedSources = 0
+    for (const source of sources) {
+      if (!('counts' in source)) continue
+      const { counts: _counts, ...rest } = source as Doc<'dataSources'> & {
+        counts?: unknown
+      }
+      await ctx.db.replace(source._id, rest)
+      clearedSources += 1
+    }
+    const elections = await ctx.db.query('elections').collect()
+    let clearedElections = 0
+    for (const election of elections) {
+      if (!('status' in election)) continue
+      const { status: _status, ...rest } = election as Doc<'elections'> & {
+        status?: string
+      }
+      await ctx.db.replace(election._id, rest)
+      clearedElections += 1
+    }
+    return { clearedSources, clearedElections }
   },
 })

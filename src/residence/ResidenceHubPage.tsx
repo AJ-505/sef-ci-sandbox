@@ -9,6 +9,7 @@ import {
 	HOUSING_ISSUE_TYPE_LABELS,
 	HUB_DESCRIPTIONS,
 } from "@convex/constants";
+import { HOUSING_ISSUE_TRANSITIONS } from "@convex/states";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -17,6 +18,7 @@ import { MetricCard } from "@/design-system/metrics";
 import {
 	Avatar,
 	Badge,
+	Button,
 	EmptyState,
 	Panel,
 	PanelBody,
@@ -26,6 +28,7 @@ import {
 	Skeleton,
 } from "@/design-system/ui";
 import { HubCoverage } from "@/hubs/HubCoverage";
+import { errorText } from "@/lib/errors";
 import {
 	formatCompact,
 	formatDate,
@@ -289,9 +292,6 @@ function IssueFeed({
 	const { data: issues } = useSuspenseQuery(
 		convexQuery(api.residence.issues, { status, type }),
 	);
-	const resolveIssue = useMutation({
-		mutationFn: useConvexMutation(api.residence.resolveIssue),
-	});
 
 	if (issues.length === 0) {
 		return (
@@ -351,26 +351,97 @@ function IssueFeed({
 								{relativeTime(issue.reportedAt)}
 							</td>
 							<td className="py-3">
-								<Select
-									ariaLabel={`Status for ${issue.title}`}
-									value={issue.status}
-									onChange={(value) =>
-										resolveIssue.mutate({
-											token,
-											issueId: issue._id,
-											status: value as HousingIssueStatus,
-										})
-									}
-									options={Object.entries(HOUSING_ISSUE_STATUS_LABELS).map(
-										([value, label]) => ({ value, label }),
-									)}
-									className="h-8 w-32"
-								/>
+								<IssueActions issue={issue} token={token} />
 							</td>
 						</tr>
 					))}
 				</tbody>
 			</table>
+		</div>
+	);
+}
+
+/**
+ * Only the moves the server allows are offered, and a closing note is
+ * asked for before an issue is marked as solved.
+ */
+function IssueActions({ issue, token }: { issue: IssueRow; token: string }) {
+	const setStatus = useMutation({
+		mutationFn: useConvexMutation(api.residence.setIssueStatus),
+	});
+	const [target, setTarget] = useState<HousingIssueStatus | null>(null);
+	const [note, setNote] = useState("");
+	const next = HOUSING_ISSUE_TRANSITIONS[issue.status];
+
+	if (next.length === 0) {
+		return (
+			<span className="text-xs text-muted">
+				{issue.status === "resolved" ? "Closed" : issue.status}
+			</span>
+		);
+	}
+
+	return (
+		<div className="flex w-56 flex-col gap-2">
+			<div className="flex flex-wrap gap-1.5">
+				{next.map((status) => (
+					<Button
+						key={status}
+						variant="outline"
+						onClick={() => {
+							setTarget(status);
+							setNote("");
+						}}
+					>
+						{HOUSING_ISSUE_STATUS_LABELS[status]}
+					</Button>
+				))}
+			</div>
+			{target ? (
+				<div className="flex flex-col gap-1.5">
+					<textarea
+						value={note}
+						onChange={(event) => setNote(event.target.value)}
+						placeholder={
+							target === "resolved"
+								? "What was done to solve it?"
+								: "What is being done?"
+						}
+						aria-label={`Note for ${issue.title}`}
+						rows={2}
+						className="w-full resize-y rounded-md border border-border bg-panel px-2 py-1.5 text-xs text-ink placeholder:text-faint focus:border-accent focus:outline-none"
+					/>
+					<div className="flex gap-1.5">
+						<Button
+							variant="primary"
+							onClick={() =>
+								setStatus.mutate(
+									{
+										token,
+										issueId: issue._id,
+										status: target,
+										note: note.trim() || undefined,
+									},
+									{ onSuccess: () => setTarget(null) },
+								)
+							}
+							disabled={
+								setStatus.isPending || (target === "resolved" && !note.trim())
+							}
+						>
+							Save
+						</Button>
+						<Button variant="ghost" onClick={() => setTarget(null)}>
+							Cancel
+						</Button>
+					</div>
+					{setStatus.error ? (
+						<span className="text-xs text-risk-critical">
+							{errorText(setStatus.error)}
+						</span>
+					) : null}
+				</div>
+			) : null}
 		</div>
 	);
 }

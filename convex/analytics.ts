@@ -3,6 +3,7 @@ import { query } from './_generated/server'
 import type { QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import { mayReveal, redactDetail, requireActor } from './auth'
+import { electionInProgress, electionPhase } from './states'
 import { supportUnit, touchpointKey, RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUPPORT_UNITS, TOUCHPOINT_KEYS } from './constants'
 
 const DAY = 86_400_000
@@ -125,7 +126,7 @@ export const overview = query({
       openHousingIssues: openHousingIssues.length,
       criticalHousingIssues: openHousingIssues.filter((issue) => issue.severity === 'critical').length,
       pendingMentorRequests: mentorRequests.filter((request) => request.status === 'pending').length,
-      liveElections: elections.filter((election) => election.status !== 'closed' && election.status !== 'upcoming').length,
+      liveElections: elections.filter((election) => electionInProgress(electionPhase(election, now))).length,
       upcomingEvents: events.filter((event) => event.startsAt > now).length,
     }
   },

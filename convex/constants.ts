@@ -55,6 +55,7 @@ export const staffLayer = v.union(v.literal('vc'), v.literal('director'), v.lite
 
 export const issueEventKind = v.union(
   v.literal('assigned'),
+  v.literal('reassigned'),
   v.literal('started'),
   v.literal('escalated'),
   v.literal('returned'),
@@ -97,9 +98,21 @@ export const housingIssueStatus = v.union(v.literal('open'), v.literal('in_progr
 export const electionStatus = v.union(
   v.literal('upcoming'),
   v.literal('nominations'),
-  v.literal('campaigning'),
   v.literal('voting'),
   v.literal('closed'),
+)
+
+export const ingestionRunStatus = v.union(
+  v.literal('running'),
+  v.literal('complete'),
+  v.literal('error'),
+  v.literal('timeout'),
+)
+
+export const importBatchStatus = v.union(
+  v.literal('running'),
+  v.literal('processed'),
+  v.literal('error'),
 )
 
 export const councilPosition = v.union(
@@ -210,6 +223,8 @@ export type MentorStatus = Infer<typeof mentorStatus>
 export type HousingIssueType = Infer<typeof housingIssueType>
 export type HousingIssueStatus = Infer<typeof housingIssueStatus>
 export type ElectionStatus = Infer<typeof electionStatus>
+export type IngestionRunStatus = Infer<typeof ingestionRunStatus>
+export type ImportBatchStatus = Infer<typeof importBatchStatus>
 export type CouncilPosition = Infer<typeof councilPosition>
 export type ClubCategory = Infer<typeof clubCategory>
 export type EventType = Infer<typeof eventType>
@@ -261,6 +276,8 @@ export const MENTORSHIP_REQUEST_STATUSES = mentorshipRequestStatus.members.map((
 export const HOUSING_ISSUE_TYPES = housingIssueType.members.map((member) => member.value) as HousingIssueType[]
 export const HOUSING_ISSUE_STATUSES = housingIssueStatus.members.map((member) => member.value) as HousingIssueStatus[]
 export const ELECTION_STATUSES = electionStatus.members.map((member) => member.value) as ElectionStatus[]
+export const INGESTION_RUN_STATUSES = ingestionRunStatus.members.map((member) => member.value) as IngestionRunStatus[]
+export const IMPORT_BATCH_STATUSES = importBatchStatus.members.map((member) => member.value) as ImportBatchStatus[]
 export const COUNCIL_POSITIONS = councilPosition.members.map((member) => member.value) as CouncilPosition[]
 export const CLUB_CATEGORIES = clubCategory.members.map((member) => member.value) as ClubCategory[]
 export const EVENT_TYPES = eventType.members.map((member) => member.value) as EventType[]
@@ -571,9 +588,21 @@ export const HOUSING_ISSUE_STATUS_LABELS: Record<HousingIssueStatus, string> = {
 export const ELECTION_STATUS_LABELS: Record<ElectionStatus, string> = {
   upcoming: 'Upcoming',
   nominations: 'Nominations',
-  campaigning: 'Campaigning',
   voting: 'Voting',
   closed: 'Closed',
+}
+
+export const INGESTION_RUN_STATUS_LABELS: Record<IngestionRunStatus, string> = {
+  running: 'Running',
+  complete: 'Complete',
+  error: 'Error',
+  timeout: 'Timed out',
+}
+
+export const IMPORT_BATCH_STATUS_LABELS: Record<ImportBatchStatus, string> = {
+  running: 'Running',
+  processed: 'Processed',
+  error: 'Error',
 }
 
 export const COUNCIL_POSITION_LABELS: Record<CouncilPosition, string> = {

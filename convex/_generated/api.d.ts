@@ -34,6 +34,8 @@ import type * as seed from "../seed.js";
 import type * as seedDesks from "../seedDesks.js";
 import type * as seedSources from "../seedSources.js";
 import type * as session from "../session.js";
+import type * as sourceState from "../sourceState.js";
+import type * as states from "../states.js";
 import type * as studentLife from "../studentLife.js";
 
 import type {
@@ -69,6 +71,8 @@ declare const fullApi: ApiFromModules<{
   seedDesks: typeof seedDesks;
   seedSources: typeof seedSources;
   session: typeof session;
+  sourceState: typeof sourceState;
+  states: typeof states;
   studentLife: typeof studentLife;
 }>;
 

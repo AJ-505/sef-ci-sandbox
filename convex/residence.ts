@@ -1,8 +1,10 @@
 import { v } from "convex/values";
+import { ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { audit, requireActor, requireUnitOrOffice } from "./auth";
 import { housingIssueStatus, housingIssueType, severity } from "./constants";
+import { canMoveHousingIssue } from "./states";
 
 const RESIDENT_LIMIT = 200;
 const ISSUE_LIMIT = 200;
@@ -191,17 +193,47 @@ export const issues = query({
 	},
 });
 
-export const resolveIssue = mutation({
+/**
+ * A housing issue is opened, worked on, and closed. Nothing else is
+ * allowed, a closing note is required, and every move is written to the
+ * audit log so the record of a hall is complete.
+ */
+export const setIssueStatus = mutation({
 	args: {
 		token: v.string(),
 		issueId: v.id("housingIssues"),
 		status: housingIssueStatus,
+		note: v.optional(v.string()),
 	},
-	handler: async (ctx, { token, issueId, status }) => {
-		await requireUnitOrOffice(ctx, token, "residence_life", "change a housing issue")
+	handler: async (ctx, { token, issueId, status, note }) => {
+		const actor = await requireUnitOrOffice(
+			ctx,
+			token,
+			"residence_life",
+			"change a housing issue",
+		);
+		const issue = await ctx.db.get(issueId);
+		if (!issue) throw new ConvexError("Housing issue not found.");
+		if (!canMoveHousingIssue(issue.status, status)) {
+			throw new ConvexError(
+				`A housing issue that is ${issue.status.replace("_", " ")} cannot be made ${status.replace("_", " ")}.`,
+			);
+		}
+		const trimmed = note?.trim() ?? "";
+		if (status === "resolved" && !trimmed) {
+			throw new ConvexError("Say what was done to solve it.");
+		}
 		await ctx.db.patch(issueId, {
 			status,
 			resolvedAt: status === "resolved" ? Date.now() : undefined,
+		});
+		await audit(ctx, {
+			actorId: actor._id,
+			action: "housing_issue_status",
+			subject: "housing_issue",
+			subjectId: issueId,
+			studentId: issue.studentId,
+			detail: `${actor.fullName} moved "${issue.title}" from ${issue.status.replace("_", " ")} to ${status.replace("_", " ")}.${trimmed ? ` ${trimmed}` : ""}`,
 		});
 	},
 });

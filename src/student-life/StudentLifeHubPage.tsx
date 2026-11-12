@@ -1,3 +1,4 @@
+import type { ElectionStatus } from "@convex/constants";
 import {
 	CLUB_CATEGORIES,
 	CLUB_CATEGORY_LABELS,
@@ -46,7 +47,7 @@ interface ElectionSummary {
 	_id: string;
 	title: string;
 	academicYear: string;
-	status: string;
+	phase: ElectionStatus;
 	eligibleVoters: number;
 	ballotsCast: number;
 	votingOpensAt: number;
@@ -264,7 +265,7 @@ function ElectionRow({
 						</p>
 					</button>
 					<Badge tone={election.inProgress ? "accent" : "neutral"}>
-						{ELECTION_STATUS_LABELS[election.status as never]}
+						{ELECTION_STATUS_LABELS[election.phase]}
 					</Badge>
 				</div>
 				<div className="mt-2.5 flex items-center gap-3">

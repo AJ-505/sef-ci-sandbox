@@ -44,3 +44,26 @@ export async function upsertIndicator(
     active: true,
   })
 }
+
+/**
+ * A risk that has been solved is no longer live. The row stays as the
+ * record of what was found, but it stops counting towards what the student
+ * looks like today.
+ */
+export async function deactivateIndicators(
+  ctx: MutationCtx,
+  studentId: Id<'students'>,
+  riskType: RiskType,
+): Promise<number> {
+  const rows = await ctx.db
+    .query('riskIndicators')
+    .withIndex('by_student', (q) => q.eq('studentId', studentId))
+    .take(50)
+  let closed = 0
+  for (const row of rows) {
+    if (!row.active || row.type !== riskType) continue
+    await ctx.db.patch(row._id, { active: false })
+    closed += 1
+  }
+  return closed
+}

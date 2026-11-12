@@ -18,6 +18,7 @@ import {
   touchpointKey,
 } from './constants'
 import type { ClubCategory, EventType, HousingIssueType, PauSchool } from './constants'
+import { electionPhase } from './states'
 
 type Touchpoint = Infer<typeof touchpointKey>
 type Domain = Infer<typeof signalDomain>
@@ -479,7 +480,7 @@ export const seedReference = internalMutation({
         role: pick(rand, MENTOR_ROLES),
         expertise,
         capacity,
-        status: rand() < 0.72 ? 'available' : rand() < 0.6 ? 'at_capacity' : 'inactive',
+        status: rand() < 0.72 ? 'available' : 'inactive',
         joinedAt: now - Math.floor((200 + rand() * 1400) * DAY),
         avatarSeed: `${first}${last}`,
       })
@@ -488,7 +489,6 @@ export const seedReference = internalMutation({
     await ctx.db.insert('elections', {
       title: 'Student Council Election 2025/2026',
       academicYear: '2025/2026',
-      status: 'voting',
       nominationsOpenAt: now - 21 * DAY,
       votingOpensAt: now - 2 * DAY,
       votingClosesAt: now + 5 * DAY,
@@ -498,7 +498,6 @@ export const seedReference = internalMutation({
     await ctx.db.insert('elections', {
       title: 'Student Council Election 2024/2025',
       academicYear: '2024/2025',
-      status: 'closed',
       nominationsOpenAt: now - 386 * DAY,
       votingOpensAt: now - 366 * DAY,
       votingClosesAt: now - 360 * DAY,
@@ -646,7 +645,8 @@ export const seedCandidates = internalMutation({
   args: { seed: v.number() },
   handler: async (ctx, { seed }) => {
     const rand = mulberry32((seed + 991) >>> 0)
-    const election = await ctx.db.query('elections').withIndex('by_status', (q) => q.eq('status', 'voting')).first()
+    const now = Date.now()
+    const election = (await ctx.db.query('elections').collect()).find((row) => electionPhase(row, now) === 'voting')
     if (!election) return
     const students = await ctx.db.query('students').collect()
     const eligible = students.filter((student) => student.yearOfStudy >= 2)

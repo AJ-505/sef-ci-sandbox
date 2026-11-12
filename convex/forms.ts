@@ -15,6 +15,7 @@ const DEMO_PREFIX = 'demo:'
 const OFFICE_KEY = 'microsoft_forms'
 const DEFAULT_SECRET_REF = 'MS_FORMS_CLIENT_SECRET'
 const DEFAULT_OWNER_LABEL = 'Microsoft Forms account'
+const RUN_TIMEOUT_MS = 11 * 60 * 1000
 
 interface OfficeConnection {
   tenantId: string
@@ -237,32 +238,49 @@ export const connectDemo = action({
     const students: DemoStudent[] = await ctx.runQuery(internal.forms.sampleStudents, { limit: 200 })
     const responses = buildDemoResponses(template, students, total, baseSeed)
     const runId = await ctx.runMutation(internal.ingest.startRun, { sourceId, trigger: 'connect' })
+    await ctx.scheduler.runAfter(RUN_TIMEOUT_MS, internal.ingest.timeoutRun, { runId, sourceId })
     let fetched = 0
     let inserted = 0
     let skipped = 0
     let signals = 0
     let needsReview = 0
-    for (let start = 0; start < responses.length; start += BATCH_SIZE) {
-      const stats = await ctx.runMutation(internal.ingest.ingestBatch, {
+    try {
+      for (let start = 0; start < responses.length; start += BATCH_SIZE) {
+        const stats = await ctx.runMutation(internal.ingest.ingestBatch, {
+          sourceId,
+          responses: responses.slice(start, start + BATCH_SIZE),
+        })
+        fetched += stats.fetched
+        inserted += stats.inserted
+        skipped += stats.skipped
+        signals += stats.signals
+        needsReview += stats.needsReview
+      }
+      await ctx.runMutation(internal.ingest.finishRun, {
+        runId,
         sourceId,
-        responses: responses.slice(start, start + BATCH_SIZE),
+        status: 'complete',
+        fetched,
+        inserted,
+        skipped,
+        signals,
+        needsReview,
       })
-      fetched += stats.fetched
-      inserted += stats.inserted
-      skipped += stats.skipped
-      signals += stats.signals
-      needsReview += stats.needsReview
+    } catch (error) {
+      const message = syncErrorText(messageOf(error))
+      await ctx.runMutation(internal.ingest.finishRun, {
+        runId,
+        sourceId,
+        status: 'error',
+        fetched,
+        inserted,
+        skipped,
+        signals,
+        needsReview,
+        error: message,
+      })
+      throw new Error(message)
     }
-    await ctx.runMutation(internal.ingest.finishRun, {
-      runId,
-      sourceId,
-      status: 'complete',
-      fetched,
-      inserted,
-      skipped,
-      signals,
-      needsReview,
-    })
     return sourceId
   },
 })
@@ -274,6 +292,7 @@ export const sync = action({
     const source = await ctx.runQuery(api.dataSources.detail, { sourceId })
     if (!source) throw new Error('Data source not found')
     const runId = await ctx.runMutation(internal.ingest.startRun, { sourceId, trigger: 'manual' })
+    await ctx.scheduler.runAfter(RUN_TIMEOUT_MS, internal.ingest.timeoutRun, { runId, sourceId })
 
     try {
       if (source.source.config.formId?.startsWith(DEMO_PREFIX)) {

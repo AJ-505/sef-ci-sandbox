@@ -51,6 +51,12 @@ export function MentorshipHubPage() {
 	const setAssignmentStatus = useMutation({
 		mutationFn: useConvexMutation(api.mentorship.setAssignmentStatus),
 	});
+	const logSession = useMutation({
+		mutationFn: useConvexMutation(api.mentorship.logSession),
+	});
+	const declineRequest = useMutation({
+		mutationFn: useConvexMutation(api.mentorship.declineRequest),
+	});
 
 	const [openRequestId, setOpenRequestId] = useState<string | null>(null);
 	const [selectedMentorId, setSelectedMentorId] = useState("");
@@ -190,6 +196,25 @@ export function MentorshipHubPage() {
 													>
 														Confirm match
 													</Button>
+													<Button
+														variant="ghost"
+														size="md"
+														disabled={declineRequest.isPending}
+														onClick={() =>
+															declineRequest.mutate(
+																{
+																	token,
+																	requestId: request._id,
+																	reason: "No mentor is free this term.",
+																},
+																{
+																	onSuccess: () => setOpenRequestId(null),
+																},
+															)
+														}
+													>
+														Decline
+													</Button>
 												</div>
 											) : null}
 										</li>
@@ -311,18 +336,31 @@ export function MentorshipHubPage() {
 													</p>
 												</div>
 											</div>
-											<Button
-												disabled={setAssignmentStatus.isPending}
-												onClick={() =>
-													setAssignmentStatus.mutate({
-														token,
-														assignmentId: assignment._id,
-														status: "completed",
-													})
-												}
-											>
-												Mark completed
-											</Button>
+											<div className="flex flex-wrap items-center justify-end gap-1.5">
+												<Button
+													disabled={logSession.isPending}
+													onClick={() =>
+														logSession.mutate({
+															token,
+															assignmentId: assignment._id,
+														})
+													}
+												>
+													Record a session
+												</Button>
+												<Button
+													disabled={setAssignmentStatus.isPending}
+													onClick={() =>
+														setAssignmentStatus.mutate({
+															token,
+															assignmentId: assignment._id,
+															status: "completed",
+														})
+													}
+												>
+													Mark completed
+												</Button>
+											</div>
 										</li>
 									))}
 								</ul>

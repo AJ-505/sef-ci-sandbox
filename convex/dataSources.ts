@@ -1,11 +1,15 @@
 import { v } from 'convex/values'
+import { ConvexError } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import { requireOutranks } from './auth'
 import { classify, resolveIdentity } from './classification'
 import type { FieldMapping } from './classification'
-import { mappedField, signalDomain, sourceProvider, sourceStatus, touchpointKey } from './constants'
+import { upsertIndicator } from './indicators'
+import { raiseIssue } from './issues'
+import { applySourceEvent } from './sourceState'
+import { mappedField, signalDomain, sourceProvider, touchpointKey } from './constants'
 
 const sourceConfig = v.object({
   tenantId: v.optional(v.string()),
@@ -135,6 +139,7 @@ export const detail = query({
         detail: row.detail,
         value: row.value ?? null,
         status: row.status,
+        linkedAt: row.linkedAt ?? null,
         method: row.classification.method,
         ruleName: row.classification.ruleName ?? null,
         matchedTerms: row.classification.matchedTerms,
@@ -241,7 +246,6 @@ export const update = mutation({
     description: v.optional(v.string()),
     touchpoint: v.optional(touchpointKey),
     defaultDomain: v.optional(signalDomain),
-    status: v.optional(sourceStatus),
     config: v.optional(sourceConfig),
     fieldMapping: v.optional(fieldMappingValidator),
   },
@@ -250,6 +254,37 @@ export const update = mutation({
     const source = await ctx.db.get(sourceId)
     if (!source) throw new Error('Data source not found')
     await ctx.db.patch(sourceId, patch)
+  },
+})
+
+/**
+ * Pausing is a decision a person makes, so it is a decision of its own. The
+ * status of a source cannot be written from the edit screen, and a sync or
+ * a webhook can never undo a pause.
+ */
+export const pauseSource = mutation({
+  args: { token: v.string(), sourceId: v.id('dataSources') },
+  returns: v.null(),
+  handler: async (ctx, { token, sourceId }) => {
+    await requireOutranks(ctx, token, 'director')
+    const source = await ctx.db.get(sourceId)
+    if (!source) throw new ConvexError('Data source not found.')
+    if (source.status === 'paused') return null
+    await applySourceEvent(ctx, sourceId, 'paused')
+    return null
+  },
+})
+
+export const resumeSource = mutation({
+  args: { token: v.string(), sourceId: v.id('dataSources') },
+  returns: v.null(),
+  handler: async (ctx, { token, sourceId }) => {
+    await requireOutranks(ctx, token, 'director')
+    const source = await ctx.db.get(sourceId)
+    if (!source) throw new ConvexError('Data source not found.')
+    if (source.status !== 'paused') throw new ConvexError('This source is not paused.')
+    await applySourceEvent(ctx, sourceId, 'resumed', { lastError: undefined })
+    return null
   },
 })
 
@@ -265,18 +300,34 @@ export const remove = mutation({
   },
 })
 
+/**
+ * A person places a response on a student. The response is marked as placed
+ * so that it can never be placed twice, and a serious answer raises the same
+ * concern that automatic intake raises, so the Director's office hears about
+ * it either way.
+ */
 export const linkResponse = mutation({
   args: { token: v.string(), responseId: v.id('sourceResponses'), studentId: v.id('students') },
   handler: async (ctx, { token, responseId, studentId }) => {
-    await requireOutranks(ctx, token, 'director')
+    const actor = await requireOutranks(ctx, token, 'director')
     const response = await ctx.db.get(responseId)
-    if (!response) throw new Error('Response not found')
+    if (!response) throw new ConvexError('Response not found.')
+    if (response.linkedAt) throw new ConvexError('This response is already linked to a student.')
+    if (response.status !== 'needs_review') {
+      throw new ConvexError('This response already has a student. Reclassify it first.')
+    }
     const student = await ctx.db.get(studentId)
-    if (!student) throw new Error('Student not found')
+    if (!student) throw new ConvexError('Student not found.')
     const source = await ctx.db.get(response.sourceId)
-    if (!source) throw new Error('Data source not found')
+    if (!source) throw new ConvexError('Data source not found.')
 
-    await ctx.db.patch(responseId, { matchedStudentId: studentId, status: 'classified', studentNumber: student.studentNumber })
+    await ctx.db.patch(responseId, {
+      matchedStudentId: studentId,
+      status: 'classified',
+      studentNumber: student.studentNumber,
+      linkedAt: Date.now(),
+      linkedByStaffId: actor._id,
+    })
     await ctx.db.insert('signals', {
       studentId,
       source: source.touchpoint,
@@ -289,6 +340,28 @@ export const linkResponse = mutation({
       dataSourceId: source._id,
     })
     await ctx.db.patch(source._id, { signalCount: source.signalCount + 1 })
+
+    if (response.risk && response.severity !== 'low') {
+      const indicatorId = await upsertIndicator(
+        ctx,
+        studentId,
+        response.risk,
+        response.severity,
+        response.detail,
+        response.submittedAt,
+      )
+      await raiseIssue(ctx, {
+        studentId,
+        indicatorId,
+        type: response.risk,
+        severity: response.severity,
+        summary: response.detail,
+        at: response.submittedAt,
+        source: source.name,
+      })
+    }
+
+    return { responseId, studentId }
   },
 })
 
@@ -296,6 +369,12 @@ export const ignoreResponse = mutation({
   args: { token: v.string(), responseId: v.id('sourceResponses') },
   handler: async (ctx, { token, responseId }) => {
     await requireOutranks(ctx, token, 'director')
+    const response = await ctx.db.get(responseId)
+    if (!response) throw new ConvexError('Response not found.')
+    if (response.linkedAt) throw new ConvexError('This response is linked to a student. It cannot be ignored.')
+    if (response.status !== 'needs_review') {
+      throw new ConvexError('This response has already been dealt with.')
+    }
     await ctx.db.patch(responseId, { status: 'ignored' })
   },
 })
@@ -313,6 +392,13 @@ export const reprocess = mutation({
       const identity = resolveIdentity(row.answers, mapping)
       const classification = classify(row.answers, mapping, { sourceName: source.name, defaultDomain: source.defaultDomain })
       const needsReview = !row.matchedStudentId || (classification.confidence < 0.5 && classification.severity !== 'low')
+      const status = row.linkedAt
+        ? 'classified'
+        : row.status === 'ignored'
+          ? 'ignored'
+          : needsReview
+            ? 'needs_review'
+            : 'classified'
       await ctx.db.patch(row._id, {
         domain: classification.domain,
         risk: classification.risk,
@@ -327,7 +413,7 @@ export const reprocess = mutation({
           matchedTerms: classification.matchedTerms,
         },
         studentNumber: row.studentNumber ?? identity.studentNumber,
-        status: row.status === 'ignored' ? 'ignored' : needsReview ? 'needs_review' : 'classified',
+        status,
       })
       updated += 1
     }

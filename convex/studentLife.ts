@@ -1,14 +1,28 @@
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { query } from "./_generated/server";
-import type { ElectionStatus } from "./constants";
 import { clubCategory } from "./constants";
+import { electionInProgress, electionPhase } from "./states";
 
-const IN_PROGRESS: ReadonlySet<ElectionStatus> = new Set([
-	"nominations",
-	"campaigning",
-	"voting",
-]);
+/**
+ * The phase of an election comes from its dates. Nothing stores it, so it
+ * cannot be a day out of date.
+ */
+function electionView(election: Doc<"elections">, now: number) {
+	const phase = electionPhase(election, now);
+	return {
+		_id: election._id,
+		title: election.title,
+		academicYear: election.academicYear,
+		phase,
+		inProgress: electionInProgress(phase),
+		nominationsOpenAt: election.nominationsOpenAt,
+		votingOpensAt: election.votingOpensAt,
+		votingClosesAt: election.votingClosesAt,
+		eligibleVoters: election.eligibleVoters,
+		ballotsCast: election.ballotsCast,
+	};
+}
 
 export const hubSummary = query({
 	args: {},
@@ -29,7 +43,7 @@ export const hubSummary = query({
 				0,
 			),
 			electionsInProgress: elections.filter((election) =>
-				IN_PROGRESS.has(election.status),
+				electionInProgress(electionPhase(election, now)),
 			).length,
 		};
 	},
@@ -38,6 +52,7 @@ export const hubSummary = query({
 export const elections = query({
 	args: {},
 	handler: async (ctx) => {
+		const now = Date.now();
 		const rows = await ctx.db.query("elections").collect();
 		const candidates = await ctx.db.query("candidates").collect();
 		const countByElection = new Map<Id<"elections">, number>();
@@ -49,8 +64,7 @@ export const elections = query({
 		}
 		return rows
 			.map((election) => ({
-				...election,
-				inProgress: IN_PROGRESS.has(election.status),
+				...electionView(election, now),
 				candidateCount: countByElection.get(election._id) ?? 0,
 			}))
 			.sort(
@@ -74,7 +88,7 @@ export const electionDetail = query({
 			candidates.map((candidate) => ctx.db.get(candidate.studentId)),
 		);
 		return {
-			election,
+			election: electionView(election, Date.now()),
 			turnout:
 				election.eligibleVoters === 0
 					? 0
