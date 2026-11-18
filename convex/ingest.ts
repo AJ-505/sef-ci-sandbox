@@ -266,7 +266,7 @@ export const ingestOne = internalMutation({
       finishedAt: Date.now(),
       ...stats,
     })
-    await applySourceEvent(ctx, sourceId, 'sync_finished', { lastSyncedAt: Date.now() })
+    await applySourceEvent(ctx, sourceId, 'answer_arrived', { lastSyncedAt: Date.now() })
     return { inserted: stats.inserted, skipped: stats.skipped, signals: stats.signals, ignored: false, reason: null }
   },
 })

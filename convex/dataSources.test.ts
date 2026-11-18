@@ -179,6 +179,63 @@ describe("a paused source stays paused", () => {
 	});
 });
 
+describe("an answer that arrives through the webhook", () => {
+	const answer = (externalId: string) => ({
+		externalId,
+		submittedAt: Date.now(),
+		answers: [{ question: "How are you?", answer: "Fine" }],
+	});
+
+	it("does not end a sync that is still running", async () => {
+		const { t, sourceId } = await setup();
+		const runId = await t.mutation(internal.ingest.startRun, {
+			sourceId,
+			trigger: "manual",
+		});
+
+		await t.mutation(internal.ingest.ingestOne, {
+			sourceId,
+			trigger: "webhook",
+			response: answer("wh-during-sync"),
+		});
+		expect(
+			(await t.run(async (ctx) => ctx.db.get(sourceId)))?.status,
+		).toBe("syncing");
+
+		await t.mutation(internal.ingest.finishRun, {
+			runId,
+			sourceId,
+			status: "error",
+			fetched: 0,
+			inserted: 0,
+			skipped: 0,
+			signals: 0,
+			needsReview: 0,
+			error: "Could not reach Microsoft.",
+		});
+		expect(
+			(await t.run(async (ctx) => ctx.db.get(sourceId)))?.status,
+		).toBe("error");
+	});
+
+	it("wakes a source that had gone quiet", async () => {
+		const { t, sourceId } = await setup();
+		await t.run(async (ctx) =>
+			ctx.db.patch(sourceId, { status: "needs_attention" }),
+		);
+
+		await t.mutation(internal.ingest.ingestOne, {
+			sourceId,
+			trigger: "webhook",
+			response: answer("wh-after-quiet"),
+		});
+
+		expect(
+			(await t.run(async (ctx) => ctx.db.get(sourceId)))?.status,
+		).toBe("connected");
+	});
+});
+
 describe("a sync that never finishes", () => {
 	it("is closed out and the source is told", async () => {
 		const { t, sourceId } = await setup();

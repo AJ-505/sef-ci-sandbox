@@ -20,6 +20,11 @@ person whose desk you are sitting at, so queues and buttons follow your level.
 The planned structure is in
 [docs/product-structure.md](docs/product-structure.md).
 
+Every flow in the system is drawn as one state chart in
+[docs/statechart.html](docs/statechart.html). Open the file in a browser to
+pan, zoom, search and walk from state to state. A test fails when the chart
+and the state tables in `convex/states.ts` disagree.
+
 ## Run it locally
 
 ```bash

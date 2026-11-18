@@ -41,6 +41,13 @@ describe("the data source machine", () => {
 		expect(sourceEventAllowed("went_quiet", "error")).toBe(false);
 		expect(sourceEventAllowed("went_quiet", "needs_attention")).toBe(false);
 	});
+
+	it("lets an answer wake a quiet source but never end a sync", () => {
+		expect(sourceEventAllowed("answer_arrived", "needs_attention")).toBe(true);
+		expect(sourceEventAllowed("answer_arrived", "syncing")).toBe(false);
+		expect(sourceEventAllowed("answer_arrived", "error")).toBe(false);
+		expect(sourceEventAllowed("answer_arrived", "paused")).toBe(false);
+	});
 });
 
 describe("the form response machine", () => {
@@ -48,7 +55,9 @@ describe("the form response machine", () => {
 		expect(canMoveResponse("needs_review", "classified")).toBe(true);
 		expect(canMoveResponse("needs_review", "ignored")).toBe(true);
 		expect(canMoveResponse("classified", "needs_review")).toBe(true);
-		expect(canMoveResponse("ignored", "classified")).toBe(true);
+		expect(canMoveResponse("classified", "ignored")).toBe(false);
+		expect(canMoveResponse("ignored", "classified")).toBe(false);
+		expect(canMoveResponse("ignored", "needs_review")).toBe(false);
 	});
 });
 

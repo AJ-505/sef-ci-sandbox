@@ -9,6 +9,7 @@ import type { FieldMapping } from './classification'
 import { upsertIndicator } from './indicators'
 import { raiseIssue } from './issues'
 import { applySourceEvent } from './sourceState'
+import { canMoveResponse } from './states'
 import { mappedField, signalDomain, sourceProvider, touchpointKey } from './constants'
 
 const sourceConfig = v.object({
@@ -313,7 +314,7 @@ export const linkResponse = mutation({
     const response = await ctx.db.get(responseId)
     if (!response) throw new ConvexError('Response not found.')
     if (response.linkedAt) throw new ConvexError('This response is already linked to a student.')
-    if (response.status !== 'needs_review') {
+    if (!canMoveResponse(response.status, 'classified')) {
       throw new ConvexError('This response already has a student. Reclassify it first.')
     }
     const student = await ctx.db.get(studentId)
@@ -372,7 +373,7 @@ export const ignoreResponse = mutation({
     const response = await ctx.db.get(responseId)
     if (!response) throw new ConvexError('Response not found.')
     if (response.linkedAt) throw new ConvexError('This response is linked to a student. It cannot be ignored.')
-    if (response.status !== 'needs_review') {
+    if (!canMoveResponse(response.status, 'ignored')) {
       throw new ConvexError('This response has already been dealt with.')
     }
     await ctx.db.patch(responseId, { status: 'ignored' })
@@ -392,13 +393,8 @@ export const reprocess = mutation({
       const identity = resolveIdentity(row.answers, mapping)
       const classification = classify(row.answers, mapping, { sourceName: source.name, defaultDomain: source.defaultDomain })
       const needsReview = !row.matchedStudentId || (classification.confidence < 0.5 && classification.severity !== 'low')
-      const status = row.linkedAt
-        ? 'classified'
-        : row.status === 'ignored'
-          ? 'ignored'
-          : needsReview
-            ? 'needs_review'
-            : 'classified'
+      const wanted = row.linkedAt ? 'classified' : needsReview ? 'needs_review' : 'classified'
+      const status = canMoveResponse(row.status, wanted) ? wanted : row.status
       await ctx.db.patch(row._id, {
         domain: classification.domain,
         risk: classification.risk,

@@ -25,6 +25,7 @@ export type SourceEvent =
 	| 'sync_failed'
 	| 'sync_timed_out'
 	| 'went_quiet'
+	| 'answer_arrived'
 	| 'paused'
 	| 'resumed'
 
@@ -45,6 +46,7 @@ export const SOURCE_EVENTS: Record<
 	sync_failed: { from: ['syncing'], to: 'error' },
 	sync_timed_out: { from: ['syncing'], to: 'error' },
 	went_quiet: { from: ['connected'], to: 'needs_attention' },
+	answer_arrived: { from: ['needs_attention'], to: 'connected' },
 	paused: {
 		from: ['connected', 'syncing', 'needs_attention', 'error'],
 		to: 'paused',
@@ -66,8 +68,8 @@ export function sourceEventAllowed(
  */
 export const RESPONSE_TRANSITIONS: Record<ResponseStatus, ResponseStatus[]> = {
 	needs_review: ['classified', 'ignored'],
-	classified: ['needs_review', 'ignored'],
-	ignored: ['needs_review', 'classified'],
+	classified: ['needs_review'],
+	ignored: [],
 }
 
 export function canMoveResponse(

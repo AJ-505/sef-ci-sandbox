@@ -1,0 +1,4142 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEF · State chart</title>
+<style>
+:root{
+  --sans:"Geist","Geist Variable",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"Geist Mono","Geist Mono Variable",ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,monospace;
+}
+[data-theme=dark]{
+  --bg:#090c11;--dot:#1b232e;--panel:rgba(16,20,27,.86);--panel-solid:#10141b;--raise:#161b24;
+  --line:#222a35;--line-strong:#323c4a;--ink:#e9edf3;--ink-soft:#c3cbd7;--muted:#8792a4;--faint:#566173;
+  --region:rgba(255,255,255,.022);--region-line:#1e2631;--edge:#566377;--edge-ink:#cfd7e2;--label-bg:#0d1117;
+  --accent:#ff5a1f;--accent-ink:#fff;--link:#7d8aa0;
+  --ok:#3ecf8e;--wait:#f5b544;--work:#6aa8ff;--bad:#ff6b6b;--hot:#ff8a3d;--done:#7f8a9c;--neutral:#c3cbd7;--check:#a3adbd;--time:#9aa6ff;
+  --lane-access:#8ea2ff;--lane-intake:#3fd0c9;--lane-triage:#f5b544;--lane-core:#ff6b5b;--lane-hubs:#c08cff;
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -18px rgba(0,0,0,.8);
+  color-scheme:dark;
+}
+[data-theme=light]{
+  --bg:#f2f4f7;--dot:#d9dee6;--panel:rgba(255,255,255,.9);--panel-solid:#ffffff;--raise:#f6f7f9;
+  --line:#e1e5eb;--line-strong:#c9d0da;--ink:#121620;--ink-soft:#343b47;--muted:#636d7e;--faint:#9aa3b1;
+  --region:rgba(255,255,255,.75);--region-line:#dfe3e9;--edge:#8d97a7;--edge-ink:#262d38;--label-bg:#ffffff;
+  --accent:#e8490f;--accent-ink:#fff;--link:#7b8597;
+  --ok:#0f9b6b;--wait:#c27c0e;--work:#2f6fe0;--bad:#d93b3b;--hot:#e0641c;--done:#7a8496;--neutral:#4a5361;--check:#5b6575;--time:#5563d6;
+  --lane-access:#4f63e0;--lane-intake:#0e9f98;--lane-triage:#c27c0e;--lane-core:#e0483a;--lane-hubs:#8a52e0;
+  --shadow:0 18px 40px -20px rgba(20,28,38,.35);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage.dragging{cursor:grabbing}
+#dots circle{fill:var(--dot)}
+
+.lane-title{font-weight:700;letter-spacing:.14em;text-transform:uppercase;fill:var(--lane);opacity:.85}
+.region{--lane:var(--lane-access)}
+[data-lane=access]{--lane:var(--lane-access)}[data-lane=intake]{--lane:var(--lane-intake)}[data-lane=triage]{--lane:var(--lane-triage)}[data-lane=core]{--lane:var(--lane-core)}[data-lane=hubs]{--lane:var(--lane-hubs)}
+.rbg{fill:var(--region);stroke:var(--region-line);stroke-width:1.2}
+.region.hot .rbg{stroke:color-mix(in oklab,var(--accent) 55%,var(--region-line))}
+.rhead{cursor:pointer}
+.rhead .ldot{fill:var(--lane)}
+.rtitle{font:650 15px var(--sans);fill:var(--ink);dominant-baseline:central}
+.rcode{font:400 10.5px var(--mono);fill:var(--faint);dominant-baseline:central}
+.bigtitle{font-weight:700;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-linejoin:round}
+.bigsub{fill:var(--lane);text-anchor:middle;dominant-baseline:central;pointer-events:none;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+
+.group rect.gbody{fill:color-mix(in oklab,var(--lane) 4%,transparent);stroke:color-mix(in oklab,var(--lane) 30%,var(--line));stroke-width:1.2;cursor:pointer}
+.group.s-region rect.gbody{fill:none;stroke:var(--line-strong);stroke-dasharray:5 4}
+.group .gtitle{font:600 11.5px var(--sans);fill:color-mix(in oklab,var(--lane) 70%,var(--ink));dominant-baseline:central;pointer-events:none}
+.group.s-region .gtitle{fill:var(--muted);font-style:italic;font-weight:500}
+.group.sel rect.gbody{stroke:var(--accent);stroke-width:2;stroke-dasharray:none}
+
+.node{cursor:pointer}
+.node[data-tone=ok]{--tone:var(--ok)}.node[data-tone=wait]{--tone:var(--wait)}.node[data-tone=work]{--tone:var(--work)}.node[data-tone=bad]{--tone:var(--bad)}.node[data-tone=hot]{--tone:var(--hot)}.node[data-tone=done]{--tone:var(--done)}.node[data-tone=neutral]{--tone:var(--neutral)}.node[data-tone=check]{--tone:var(--check)}.node[data-tone=time]{--tone:var(--time)}
+.node .body{fill:color-mix(in oklab,var(--tone) 13%,var(--panel-solid));stroke:color-mix(in oklab,var(--tone) 60%,var(--panel-solid));stroke-width:1.3}
+.node .inner{fill:none;stroke:color-mix(in oklab,var(--tone) 45%,var(--panel-solid));stroke-width:1}
+.node .pip{fill:var(--tone)}
+.node .label{font:600 13px var(--sans);fill:var(--ink);dominant-baseline:central;text-anchor:middle;pointer-events:none}
+.node .sub{font:400 10.5px var(--sans);fill:var(--muted);dominant-baseline:central;text-anchor:middle;pointer-events:none}
+.node.k-check .body{fill:var(--panel-solid);stroke:var(--check);stroke-dasharray:4 3}
+.node.k-check .label{font:500 12px var(--sans);fill:var(--ink-soft)}
+.node.k-check .glyph{fill:var(--check)}
+.node.k-timer .glyph{fill:none;stroke:var(--time);stroke-width:1.6;stroke-linecap:round}
+.node.k-initial .dot,.node.k-final .dot{fill:var(--ink)}
+.node.k-final .ring{fill:none;stroke:var(--ink);stroke-width:1.6}
+.node .halo{fill:none;stroke:var(--accent);stroke-width:2.4;opacity:0;transition:opacity .15s}
+.node.sel .halo{opacity:1}
+.node:hover .body{stroke:var(--tone);stroke-width:1.8}
+
+.edge .line{fill:none;stroke:var(--edge);stroke-width:1.5;marker-end:url(#ah)}
+.edge .hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.edge:hover .line,.edge.peek .line{stroke:var(--edge-ink)}
+.edge.hot .line{stroke:var(--accent);stroke-width:2.1;marker-end:url(#ah-hot);stroke-dasharray:7 5;animation:march .8s linear infinite}
+.edge.sel .line{stroke-width:3}
+@keyframes march{to{stroke-dashoffset:-12}}
+#ah path{fill:var(--edge)}#ah-hot path{fill:var(--accent)}#ah-link path{fill:var(--link)}#ah-link-hot path{fill:var(--accent)}
+
+.lbl{cursor:pointer}
+.lbl rect{fill:var(--label-bg);stroke:var(--line);stroke-width:1}
+.lbl .ev{font:600 11.5px var(--sans);fill:var(--edge-ink);text-anchor:middle;dominant-baseline:central}
+.lbl .gd{font:400 10.5px var(--sans);fill:var(--muted);text-anchor:middle;dominant-baseline:central}
+.lbl .fx{font:400 10.5px var(--sans);fill:color-mix(in oklab,var(--accent) 75%,var(--ink));text-anchor:middle;dominant-baseline:central}
+.lbl.hot rect{stroke:color-mix(in oklab,var(--accent) 70%,var(--line))}
+.lbl .full{display:none}
+[data-lod=near] .lbl .full,.detail .lbl .full,.lbl.hot .full,.lbl.peek .full{display:inline}
+[data-lod=near] .lbl .short,.detail .lbl .short,.lbl.hot .short,.lbl.peek .short{display:none}
+
+.link .line{fill:none;stroke:var(--link);stroke-width:1.6;stroke-dasharray:2 6;stroke-linecap:round;marker-end:url(#ah-link);opacity:.55}
+.link .hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.link.hot .line,.link.peek .line{stroke:var(--accent);opacity:1;stroke-width:2.2;marker-end:url(#ah-link-hot);animation:march .8s linear infinite}
+.link .ltag{display:none;pointer-events:none}
+.link.hot .ltag,.link.peek .ltag{display:inline}
+.link .ltag rect{fill:var(--accent)}
+.link .ltag text{font:600 11.5px var(--sans);fill:var(--accent-ink);text-anchor:middle;dominant-baseline:central}
+.noflows #links{display:none}
+
+.node,.edge,.lbl,.link,.group{transition:opacity .18s}
+.focusing .node:not(.hot),.focusing .edge:not(.hot),.focusing .lbl:not(.hot):not(.lit),.focusing .group:not(.hot){opacity:.12}
+.focusing .link:not(.hot){opacity:.06}
+
+[data-lod=far] .node text,[data-lod=far] .lbl,[data-lod=far] .rhead,[data-lod=far] .gtitle{display:none}
+.bigt{display:none}
+[data-lod=far] .bigt{display:inline}
+[data-lod=low] .lbl:not(.hot):not(.peek){display:none}
+[data-lod=low] .node .sub{display:none}
+.rcode{display:none}
+[data-lod=near] .rcode{display:inline}
+
+@media (prefers-reduced-motion:reduce){.edge.hot .line,.link.hot .line{animation:none}}
+
+.panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+#bar{top:14px;left:14px;right:14px;height:48px;display:flex;align-items:center;gap:10px;padding:0 8px 0 10px;pointer-events:none;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#bar>*{pointer-events:auto}
+.chip{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.brand .mark{font:700 11px var(--mono);letter-spacing:.08em;background:var(--accent);color:var(--accent-ink);padding:3px 6px;border-radius:6px}
+.brand .title{font-weight:600;font-size:13.5px;white-space:nowrap}
+.search{position:relative;width:min(380px,40vw);padding:0 10px}
+.search svg{flex:none;color:var(--muted)}
+.search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--ink);font:500 13.5px var(--sans)}
+.search input::placeholder{color:var(--faint)}
+kbd{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--raise)}
+#results{position:absolute;left:0;right:0;top:46px;padding:6px;display:none;flex-direction:column;gap:2px;max-height:60vh;overflow:auto}
+#results.open{display:flex}
+.res{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:9px;border:0;background:none;text-align:left;cursor:pointer;width:100%}
+.res .t{font-weight:600;font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res .m{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.res.on,.res:hover{background:var(--raise)}
+.res .k{font:500 10px var(--mono);color:var(--faint);text-transform:uppercase;letter-spacing:.06em;width:44px}
+.spacer{flex:1}
+.seg{display:flex;padding:4px;gap:2px}
+.seg button,.iconbtn{height:32px;border:0;border-radius:9px;background:none;padding:0 11px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--raise);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.seg button:hover,.iconbtn:hover{color:var(--ink)}
+.iconbtn{width:40px;height:40px;padding:0;display:grid;place-items:center;flex:none}
+.brand{flex:none}.search{min-width:0}
+.tone-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--tone,var(--neutral));flex:none}
+
+#map{top:76px;left:14px;width:230px;max-height:calc(100vh - 92px);display:flex;flex-direction:column;overflow:hidden}
+#map.closed{width:auto}
+#map .mhead{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 14px;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+#map.closed .mhead span,#map.closed #mapList{display:none}
+#map.closed .mhead{padding:4px}
+#mapList{overflow:auto;padding:0 6px 8px}
+.lane-h{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:9px 8px 5px;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--lane);cursor:pointer;text-align:left}
+.lane-h i{width:7px;height:7px;border-radius:2px;background:var(--lane)}
+.reg{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;padding:6px 8px 6px 23px;border-radius:8px;font-size:13px;color:var(--ink-soft);cursor:pointer;text-align:left}
+.reg:hover{background:var(--raise);color:var(--ink)}
+.reg.on{background:var(--raise);color:var(--ink);box-shadow:inset 2px 0 0 var(--accent)}
+.reg small{font:500 10.5px var(--mono);color:var(--faint)}
+
+#insp{top:76px;right:14px;width:340px;max-height:calc(100vh - 92px - 190px);display:flex;flex-direction:column;overflow:hidden}
+#insp[hidden]{display:none}
+.ihead{display:flex;align-items:center;gap:6px;padding:8px 8px 0 12px}
+.crumb{flex:1;min-width:0;font:500 11px var(--mono);color:var(--muted);letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumb b{color:var(--lane);font-weight:600}
+.ihead button{width:28px;height:28px;border-radius:8px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.ihead button:hover{background:var(--raise);color:var(--ink)}
+.ihead button:disabled{opacity:.3;cursor:default}
+.ibody{overflow:auto;padding:4px 14px 14px}
+.ibody h2{display:flex;align-items:center;gap:10px;margin:6px 0 2px;font-size:19px;font-weight:650;letter-spacing:-.01em}
+.ibody h2 .tone-dot{width:10px;height:10px}
+.ibody .isub{margin:2px 0 0 20px;font-size:12.5px;color:var(--muted)}
+.ibody .note{margin:10px 0 0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}
+.ibody h3{margin:14px 0 6px;font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--faint);display:flex;justify-content:space-between}
+.row{display:grid;grid-template-columns:auto auto 1fr;align-items:center;column-gap:7px;row-gap:2px;width:100%;padding:7px 9px;margin-bottom:3px;border:1px solid var(--line);border-radius:10px;background:var(--raise);cursor:pointer;text-align:left}
+.row:hover,.row:focus-visible{border-color:color-mix(in oklab,var(--accent) 60%,var(--line));outline:0}
+.row .ev{font-weight:600;font-size:12.5px;color:var(--ink)}
+.row .ar{color:var(--faint);font-size:12px}
+.row .tg{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-soft);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .gd,.row .fx,.row .inh{grid-column:1/-1;font-size:11.5px;line-height:1.35}
+.row .gd{color:var(--muted)}
+.row .fx{color:color-mix(in oklab,var(--accent) 80%,var(--ink))}
+.row .inh{font:500 10.5px var(--mono);color:var(--faint)}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.tag{font:500 10.5px var(--mono);padding:2px 7px;border-radius:6px;border:1px solid var(--line-strong);color:var(--ink-soft);background:var(--raise)}
+.code{display:flex;align-items:center;gap:8px;margin-top:14px;padding:8px 10px;border-radius:10px;border:1px dashed var(--line-strong);font:500 11px var(--mono);color:var(--muted);cursor:copy;width:100%;background:none;text-align:left}
+.code:hover{color:var(--ink)}
+.empty{font-size:12px;color:var(--faint);padding:2px 0 4px}
+
+#dock{right:14px;bottom:14px;display:flex;align-items:flex-end;gap:10px;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#miniWrap{padding:6px;border-radius:14px}
+#mini{display:block;border-radius:9px;cursor:crosshair;touch-action:none}
+.zoom{display:flex;flex-direction:column;align-items:center;padding:4px;gap:2px}
+.zoom button{width:36px;height:34px;border:0;border-radius:9px;background:none;color:var(--ink-soft);cursor:pointer;font-size:17px;display:grid;place-items:center}
+.zoom button:hover{background:var(--raise);color:var(--ink)}
+#zl{font:500 10.5px var(--mono);color:var(--muted);padding:3px 0}
+
+#legend{left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 28px));padding:18px 20px;z-index:5}
+#legend[hidden]{display:none}
+#legend h4{margin:0 0 10px;font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.lg{display:grid;grid-template-columns:repeat(2,1fr);gap:9px 18px;margin-bottom:16px}
+.lg div{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-soft)}
+.lg svg{flex:none}
+.keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:7px 10px;align-items:center;font-size:12.5px;color:var(--ink-soft)}
+.keys kbd{justify-self:start}
+#err{left:50%;bottom:20px;transform:translateX(-50%);padding:10px 14px;border-color:var(--bad);color:var(--bad);font:500 12px var(--mono);max-width:80vw;z-index:6;white-space:pre-wrap}
+#err[hidden]{display:none}
+#toast{left:50%;bottom:24px;transform:translateX(-50%);padding:8px 14px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:6}
+#toast.on{opacity:1}
+@media (max-width:760px){#map{display:none}.brand .title{display:none}.search{flex:1;width:auto}.spacer{display:none}#bar{gap:6px}.seg button{padding:0 8px}#insp{left:14px;right:14px;width:auto;top:auto;bottom:14px;max-height:45vh}#dock{display:none}}
+@media (max-width:520px){.seg,.search kbd{display:none}}
+</style>
+</head>
+<body>
+<svg id="stage" data-lod="far" role="img" aria-label="State chart of every flow in the Student Experience Framework">
+  <defs>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1"/></pattern>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+    <marker id="ah-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+    <marker id="ah-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+    <marker id="ah-link-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#dots)"/>
+  <g id="world" aria-hidden="true"><g id="lanes"></g><g id="regions"></g><g id="links"></g><g id="titles"></g></g>
+</svg>
+
+<header id="bar" class="panel">
+  <div class="chip brand"><span class="mark">SEF</span><span class="title">State chart</span></div>
+  <div class="chip search">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Find a state, event or part" autocomplete="off" spellcheck="false" aria-label="Find" aria-controls="results">
+    <kbd>/</kbd>
+    <div id="results" class="panel" role="listbox"></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="chip seg" role="group" aria-label="View">
+    <button data-toggle="flows" aria-pressed="true" title="Flows between parts (L)">Flows</button>
+    <button data-toggle="detail" aria-pressed="false" title="Guards and effects everywhere (D)">Detail</button>
+  </div>
+  <button id="theme" class="chip iconbtn" aria-label="Switch theme" title="Switch theme">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>
+  </button>
+  <button id="help" class="chip iconbtn" aria-label="Legend" title="Legend (?)">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.4"/><circle cx="12" cy="18" r=".6" fill="currentColor"/></svg>
+  </button>
+</header>
+
+<nav id="map" class="panel" aria-label="Parts">
+  <div class="mhead"><span>Parts</span><button id="mapToggle" class="iconbtn" style="width:28px;height:28px" aria-label="Hide parts" title="Hide parts">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+  <div id="mapList"></div>
+</nav>
+
+<aside id="insp" class="panel" hidden aria-live="polite">
+  <div class="ihead">
+    <button id="back" aria-label="Back" title="Back (Backspace)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <div class="crumb" id="crumb"></div>
+    <button id="fitSel" aria-label="Zoom to this" title="Zoom to this (F)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="close" aria-label="Close" title="Close (Esc)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="ibody" id="ibody"></div>
+</aside>
+
+<div id="dock" class="panel">
+  <div id="miniWrap" class="panel" style="position:static"><canvas id="mini" aria-label="Overview map"></canvas></div>
+  <div class="zoom panel" style="position:static">
+    <button data-z="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+    <span id="zl">100%</span>
+    <button data-z="out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+    <button data-z="fit" aria-label="Show everything" title="Show everything (0)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+</div>
+
+<div id="legend" class="panel" hidden role="dialog" aria-label="Legend">
+  <h4>Shapes</h4>
+  <div class="lg">
+    <div><svg width="26" height="16"><circle cx="13" cy="8" r="6" fill="var(--ink)"/></svg>Start</div>
+    <div><svg width="26" height="22"><circle cx="13" cy="11" r="9" fill="none" stroke="var(--ink)" stroke-width="1.6"/><circle cx="13" cy="11" r="5" fill="var(--ink)"/></svg>End</div>
+    <div><svg width="40" height="20"><rect x="1" y="2" width="38" height="16" rx="5" fill="color-mix(in oklab,var(--work) 13%,var(--panel-solid))" stroke="var(--work)"/></svg>State</div>
+    <div><svg width="40" height="20"><rect x="1" y="1" width="38" height="18" rx="6" fill="none" stroke="var(--done)"/><rect x="4" y="4" width="32" height="12" rx="4" fill="none" stroke="var(--done)"/></svg>Final state</div>
+    <div><svg width="40" height="20"><rect x="1" y="2" width="38" height="16" rx="8" fill="none" stroke="var(--check)" stroke-dasharray="4 3"/><path d="M8 10l4-4 4 4-4 4z" fill="var(--check)"/></svg>Check</div>
+    <div><svg width="40" height="20"><rect x="1" y="1" width="38" height="18" rx="6" fill="none" stroke="var(--line-strong)" stroke-dasharray="5 4"/></svg>Runs side by side</div>
+    <div><svg width="40" height="14"><path d="M2 7h30" stroke="var(--edge)" stroke-width="1.6"/><path d="M30 2l8 5-8 5z" fill="var(--edge)"/></svg>Move</div>
+    <div><svg width="40" height="14"><path d="M2 7h30" stroke="var(--link)" stroke-width="1.8" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M30 2l8 5-8 5z" fill="var(--link)"/></svg>Flow to another part</div>
+    <div><span class="tag">[ guard ]</span>Must be true</div>
+    <div><span class="tag" style="color:var(--accent)">/ effect</span>Also happens</div>
+  </div>
+  <h4>Keys</h4>
+  <div class="keys">
+    <kbd>/</kbd><span>Find</span><kbd>Esc</kbd><span>Clear</span>
+    <kbd>0</kbd><span>Everything</span><kbd>F</kbd><span>Zoom to selection</span>
+    <kbd>+ −</kbd><span>Zoom</span><kbd>← ↑ → ↓</kbd><span>Pan</span>
+    <kbd>⌫</kbd><span>Back</span><kbd>L · D</kbd><span>Flows · Detail</span>
+    <kbd>Wheel</kbd><span>Zoom at pointer</span><kbd>2× click</kbd><span>Zoom to part</span>
+  </div>
+</div>
+<div id="toast" class="panel"></div>
+<div id="err" class="panel" hidden></div>
+
+<script type="application/json" id="model">
+{
+ "lanes": [
+  {
+   "id": "access",
+   "label": "Access"
+  },
+  {
+   "id": "intake",
+   "label": "Intake"
+  },
+  {
+   "id": "triage",
+   "label": "Triage"
+  },
+  {
+   "id": "core",
+   "label": "Issues"
+  },
+  {
+   "id": "hubs",
+   "label": "Hubs"
+  }
+ ],
+ "regions": [
+  {
+   "id": "session",
+   "lane": "access",
+   "label": "Sign-in",
+   "code": "src/lib/session.tsx · convex/session.ts",
+   "cw": 175,
+   "ch": 80,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "booting",
+     "label": "Booting",
+     "at": [
+      0.75,
+      0
+     ]
+    },
+    {
+     "id": "out",
+     "label": "Signed out",
+     "tone": "wait",
+     "at": [
+      2.15,
+      0
+     ]
+    },
+    {
+     "id": "empty",
+     "label": "No team list",
+     "tone": "bad",
+     "sub": "setup message",
+     "at": [
+      0.75,
+      1.35
+     ]
+    },
+    {
+     "id": "vc",
+     "label": "VC desk",
+     "tone": "work",
+     "at": [
+      4.25,
+      -0.85
+     ]
+    },
+    {
+     "id": "director",
+     "label": "Director desk",
+     "tone": "work",
+     "at": [
+      4.25,
+      0
+     ]
+    },
+    {
+     "id": "officer",
+     "label": "Officer desk",
+     "tone": "work",
+     "at": [
+      4.25,
+      0.85
+     ]
+    }
+   ],
+   "groups": [
+    {
+     "id": "in",
+     "label": "Signed in",
+     "members": [
+      "vc",
+      "director",
+      "officer"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "booting"
+    },
+    {
+     "from": "booting",
+     "to": "out",
+     "label": "no token"
+    },
+    {
+     "from": "booting",
+     "to": "in",
+     "label": "token valid",
+     "bend": -150
+    },
+    {
+     "from": "booting",
+     "to": "empty",
+     "label": "no staff"
+    },
+    {
+     "from": "out",
+     "to": "in",
+     "label": "sign in",
+     "guard": "staff active · persona sign-in on",
+     "effect": "14-day token · audit"
+    },
+    {
+     "from": "in",
+     "to": "out",
+     "label": "switch profile · expired",
+     "effect": "token cleared"
+    }
+   ]
+  },
+  {
+   "id": "token",
+   "lane": "access",
+   "label": "Session token",
+   "code": "convex/session.ts · convex/housekeeping.ts",
+   "cw": 160,
+   "ch": 80,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "live",
+     "label": "Live",
+     "tone": "ok",
+     "at": [
+      0.85,
+      0
+     ]
+    },
+    {
+     "id": "expired",
+     "label": "Expired",
+     "tone": "bad",
+     "at": [
+      2.1,
+      0
+     ]
+    },
+    {
+     "id": "gone",
+     "kind": "final",
+     "at": [
+      3.7,
+      0
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "live",
+     "label": "sign in"
+    },
+    {
+     "from": "live",
+     "to": "expired",
+     "label": "14 days"
+    },
+    {
+     "from": "expired",
+     "to": "gone",
+     "label": "swept",
+     "guard": "03:15 daily · next sign-in"
+    },
+    {
+     "from": "live",
+     "to": "gone",
+     "label": "sign out",
+     "bend": 110
+    }
+   ]
+  },
+  {
+   "id": "timers",
+   "lane": "access",
+   "label": "Timers",
+   "code": "convex/crons.ts",
+   "cw": 200,
+   "ch": 72,
+   "nodes": [
+    {
+     "id": "t0315",
+     "kind": "timer",
+     "label": "03:15 daily",
+     "sub": "remove expired sessions",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "t0530",
+     "kind": "timer",
+     "label": "05:30 daily",
+     "sub": "find quiet sources",
+     "at": [
+      0,
+      1
+     ]
+    },
+    {
+     "id": "thour",
+     "kind": "timer",
+     "label": "Hourly at :10",
+     "sub": "close stuck syncs",
+     "at": [
+      0,
+      2
+     ]
+    },
+    {
+     "id": "t11",
+     "kind": "timer",
+     "label": "11 min after a sync",
+     "sub": "close that sync",
+     "at": [
+      0,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "id": "connect",
+   "lane": "intake",
+   "label": "Connect a source",
+   "code": "src/sources/SourcesPage.tsx · convex/forms.ts",
+   "cw": 165,
+   "ch": 100,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "kind",
+     "label": "Pick kind",
+     "at": [
+      0.8,
+      0
+     ]
+    },
+    {
+     "id": "office",
+     "kind": "check",
+     "label": "Office linked?",
+     "at": [
+      2,
+      1
+     ]
+    },
+    {
+     "id": "setup",
+     "label": "Link the office",
+     "tone": "wait",
+     "sub": "director+ · tenant · app id",
+     "at": [
+      2,
+      2.15
+     ]
+    },
+    {
+     "id": "pick",
+     "label": "Pick a form",
+     "at": [
+      3.35,
+      1
+     ]
+    },
+    {
+     "id": "unread",
+     "label": "Forms unreadable",
+     "tone": "bad",
+     "at": [
+      3.35,
+      2.15
+     ]
+    },
+    {
+     "id": "name",
+     "label": "Name it",
+     "at": [
+      3.35,
+      0
+     ]
+    },
+    {
+     "id": "created",
+     "label": "Created",
+     "tone": "ok",
+     "at": [
+      4.6,
+      0
+     ]
+    },
+    {
+     "id": "hook",
+     "label": "URL + secret shown",
+     "tone": "work",
+     "sub": "Power Automate",
+     "at": [
+      4.6,
+      1
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "kind"
+    },
+    {
+     "from": "kind",
+     "to": "name",
+     "label": "Power Automate · CSV · manual"
+    },
+    {
+     "from": "kind",
+     "to": "office",
+     "label": "Microsoft Forms"
+    },
+    {
+     "from": "office",
+     "to": "pick",
+     "label": "yes"
+    },
+    {
+     "from": "office",
+     "to": "setup",
+     "label": "no"
+    },
+    {
+     "from": "setup",
+     "to": "pick",
+     "label": "saved"
+    },
+    {
+     "from": "pick",
+     "to": "name",
+     "label": "chosen"
+    },
+    {
+     "from": "pick",
+     "to": "unread",
+     "label": "Microsoft fails",
+     "bend": 46
+    },
+    {
+     "from": "unread",
+     "to": "pick",
+     "label": "type the id",
+     "bend": 46
+    },
+    {
+     "from": "name",
+     "to": "created",
+     "label": "create",
+     "guard": "director+"
+    },
+    {
+     "from": "kind",
+     "to": "created",
+     "label": "demo",
+     "effect": "first sync runs",
+     "bend": -150
+    },
+    {
+     "from": "created",
+     "to": "hook",
+     "label": "Power Automate"
+    }
+   ]
+  },
+  {
+   "id": "webhook",
+   "lane": "intake",
+   "label": "Webhook",
+   "code": "convex/http.ts · POST /ingest/ms-forms",
+   "cw": 300,
+   "ch": 60,
+   "notes": "Power Automate posts one answer at a time.",
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "c1",
+     "kind": "check",
+     "label": "Has a source id",
+     "at": [
+      0,
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "kind": "check",
+     "label": "No key in the URL",
+     "at": [
+      0,
+      2
+     ]
+    },
+    {
+     "id": "c3",
+     "kind": "check",
+     "label": "Body is a JSON object",
+     "at": [
+      0,
+      3
+     ]
+    },
+    {
+     "id": "c4",
+     "kind": "check",
+     "label": "Has answers",
+     "at": [
+      0,
+      4
+     ]
+    },
+    {
+     "id": "c5",
+     "kind": "check",
+     "label": "Source exists",
+     "at": [
+      0,
+      5
+     ]
+    },
+    {
+     "id": "c6",
+     "kind": "check",
+     "label": "Secret matches",
+     "at": [
+      0,
+      6
+     ]
+    },
+    {
+     "id": "c7",
+     "kind": "check",
+     "label": "Source not paused",
+     "at": [
+      0,
+      7
+     ]
+    },
+    {
+     "id": "ok",
+     "label": "Accepted",
+     "tone": "ok",
+     "sub": "200 · stored once",
+     "at": [
+      0,
+      8.25
+     ]
+    },
+    {
+     "id": "r400",
+     "label": "400",
+     "tone": "bad",
+     "sub": "bad request",
+     "at": [
+      1.15,
+      2.5
+     ]
+    },
+    {
+     "id": "r404",
+     "label": "404",
+     "tone": "bad",
+     "sub": "unknown source",
+     "at": [
+      1.15,
+      4.85
+     ]
+    },
+    {
+     "id": "r401",
+     "label": "401",
+     "tone": "bad",
+     "sub": "no or wrong secret",
+     "at": [
+      1.15,
+      6.05
+     ]
+    },
+    {
+     "id": "ign",
+     "label": "Ignored",
+     "tone": "wait",
+     "sub": "200 · paused",
+     "at": [
+      1.15,
+      7.25
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "c1"
+    },
+    {
+     "from": "c1",
+     "to": "c2"
+    },
+    {
+     "from": "c2",
+     "to": "c3"
+    },
+    {
+     "from": "c3",
+     "to": "c4"
+    },
+    {
+     "from": "c4",
+     "to": "c5"
+    },
+    {
+     "from": "c5",
+     "to": "c6"
+    },
+    {
+     "from": "c6",
+     "to": "c7"
+    },
+    {
+     "from": "c7",
+     "to": "ok"
+    },
+    {
+     "from": "c1",
+     "to": "r400",
+     "label": "✕"
+    },
+    {
+     "from": "c2",
+     "to": "r400",
+     "label": "✕"
+    },
+    {
+     "from": "c3",
+     "to": "r400",
+     "label": "✕"
+    },
+    {
+     "from": "c4",
+     "to": "r400",
+     "label": "✕"
+    },
+    {
+     "from": "c5",
+     "to": "r404",
+     "label": "✕"
+    },
+    {
+     "from": "c6",
+     "to": "r401",
+     "label": "✕",
+     "guard": "only when the source has a secret"
+    },
+    {
+     "from": "c7",
+     "to": "ign",
+     "label": "✕"
+    }
+   ]
+  },
+  {
+   "id": "source",
+   "lane": "intake",
+   "label": "Data source",
+   "machine": "source",
+   "code": "convex/states.ts SOURCE_EVENTS · convex/sourceState.ts",
+   "cw": 190,
+   "ch": 92,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "paused",
+     "label": "Paused",
+     "tone": "wait",
+     "value": "paused",
+     "at": [
+      2.15,
+      -1.45
+     ]
+    },
+    {
+     "id": "connected",
+     "label": "Connected",
+     "tone": "ok",
+     "value": "connected",
+     "at": [
+      1.3,
+      0
+     ]
+    },
+    {
+     "id": "syncing",
+     "label": "Syncing",
+     "tone": "work",
+     "value": "syncing",
+     "at": [
+      3,
+      0
+     ]
+    },
+    {
+     "id": "quiet",
+     "label": "Needs attention",
+     "tone": "wait",
+     "value": "needs_attention",
+     "at": [
+      1.3,
+      1.6
+     ]
+    },
+    {
+     "id": "error",
+     "label": "Error",
+     "tone": "bad",
+     "value": "error",
+     "at": [
+      3,
+      1.6
+     ]
+    },
+    {
+     "id": "gone",
+     "kind": "final",
+     "at": [
+      4.45,
+      0.8
+     ]
+    }
+   ],
+   "groups": [
+    {
+     "id": "live",
+     "label": "Running",
+     "members": [
+      "connected",
+      "syncing",
+      "quiet",
+      "error"
+     ]
+    },
+    {
+     "id": "exists",
+     "label": "Set up",
+     "members": [
+      "live",
+      "paused"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "connected",
+     "label": "create",
+     "guard": "director+"
+    },
+    {
+     "from": "connected",
+     "to": "syncing",
+     "label": "sync",
+     "rule": true,
+     "event": "sync_started",
+     "guard": "director+ · none running"
+    },
+    {
+     "from": "syncing",
+     "to": "connected",
+     "label": "finished",
+     "rule": true,
+     "event": "sync_finished"
+    },
+    {
+     "from": "quiet",
+     "to": "syncing",
+     "label": "sync",
+     "rule": true,
+     "event": "sync_started"
+    },
+    {
+     "from": "error",
+     "to": "syncing",
+     "label": "sync",
+     "rule": true,
+     "event": "sync_started"
+    },
+    {
+     "from": "syncing",
+     "to": "error",
+     "label": "failed · timed out",
+     "rule": true,
+     "event": [
+      "sync_failed",
+      "sync_timed_out"
+     ]
+    },
+    {
+     "from": "syncing",
+     "to": "syncing",
+     "label": "restart",
+     "rule": true,
+     "event": "sync_started",
+     "guard": "last run stuck > 30 min",
+     "loop": "right"
+    },
+    {
+     "from": "connected",
+     "to": "quiet",
+     "label": "went quiet",
+     "rule": true,
+     "event": "went_quiet",
+     "guard": "3 days silent",
+     "bend": 80
+    },
+    {
+     "from": "quiet",
+     "to": "connected",
+     "label": "answer arrived",
+     "rule": true,
+     "event": "answer_arrived",
+     "bend": 80
+    },
+    {
+     "from": "live",
+     "to": "paused",
+     "label": "pause",
+     "rule": true,
+     "event": "paused",
+     "guard": "director+"
+    },
+    {
+     "from": "paused",
+     "to": "connected",
+     "label": "resume",
+     "rule": true,
+     "event": "resumed",
+     "guard": "director+"
+    },
+    {
+     "from": "paused",
+     "to": "paused",
+     "label": "answers ignored",
+     "loop": "right"
+    },
+    {
+     "from": "exists",
+     "to": "gone",
+     "label": "remove",
+     "guard": "director+",
+     "effect": "answers and runs deleted"
+    }
+   ]
+  },
+  {
+   "id": "run",
+   "lane": "intake",
+   "label": "Sync run",
+   "machine": "run",
+   "code": "convex/ingest.ts",
+   "cw": 205,
+   "ch": 72,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "i2",
+     "kind": "initial",
+     "at": [
+      2.35,
+      -2.1
+     ]
+    },
+    {
+     "id": "running",
+     "label": "Running",
+     "tone": "work",
+     "value": "running",
+     "at": [
+      0.9,
+      0
+     ]
+    },
+    {
+     "id": "complete",
+     "label": "Complete",
+     "tone": "ok",
+     "value": "complete",
+     "final": true,
+     "at": [
+      2.35,
+      -1
+     ]
+    },
+    {
+     "id": "error",
+     "label": "Error",
+     "tone": "bad",
+     "value": "error",
+     "final": true,
+     "at": [
+      2.35,
+      0
+     ]
+    },
+    {
+     "id": "timeout",
+     "label": "Timed out",
+     "tone": "bad",
+     "value": "timeout",
+     "final": true,
+     "at": [
+      2.35,
+      1
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "running",
+     "label": "start",
+     "guard": "not paused · none running"
+    },
+    {
+     "from": "running",
+     "to": "complete",
+     "label": "finished"
+    },
+    {
+     "from": "running",
+     "to": "error",
+     "label": "failed"
+    },
+    {
+     "from": "running",
+     "to": "timeout",
+     "label": "timed out",
+     "guard": "11 min · sweep > 30 min · restart"
+    },
+    {
+     "from": "i2",
+     "to": "complete",
+     "label": "webhook"
+    }
+   ]
+  },
+  {
+   "id": "response",
+   "lane": "triage",
+   "label": "Form answer",
+   "machine": "response",
+   "code": "convex/ingest.ts · convex/dataSources.ts",
+   "cw": 170,
+   "ch": 100,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "seen",
+     "kind": "check",
+     "label": "Seen before?",
+     "at": [
+      1,
+      0
+     ]
+    },
+    {
+     "id": "skipped",
+     "label": "Skipped",
+     "tone": "done",
+     "sub": "not stored",
+     "at": [
+      1,
+      1.3
+     ]
+    },
+    {
+     "id": "sure",
+     "kind": "check",
+     "label": "Student found and sure?",
+     "at": [
+      2.4,
+      0
+     ]
+    },
+    {
+     "id": "classified",
+     "label": "Classified",
+     "tone": "ok",
+     "value": "classified",
+     "at": [
+      3.95,
+      0
+     ]
+    },
+    {
+     "id": "review",
+     "label": "Needs review",
+     "tone": "wait",
+     "value": "needs_review",
+     "at": [
+      3.95,
+      1.6
+     ]
+    },
+    {
+     "id": "ignored",
+     "label": "Ignored",
+     "tone": "done",
+     "value": "ignored",
+     "at": [
+      5.3,
+      1.6
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "seen"
+    },
+    {
+     "from": "seen",
+     "to": "skipped",
+     "label": "yes"
+    },
+    {
+     "from": "seen",
+     "to": "sure",
+     "label": "no"
+    },
+    {
+     "from": "sure",
+     "to": "classified",
+     "label": "yes"
+    },
+    {
+     "from": "sure",
+     "to": "review",
+     "label": "no"
+    },
+    {
+     "from": "review",
+     "to": "classified",
+     "label": "link · reprocess",
+     "rule": true,
+     "guard": "director+ links it · or now sure of the student",
+     "effect": "signal · may raise an issue",
+     "bend": 130
+    },
+    {
+     "from": "classified",
+     "to": "review",
+     "label": "reprocess",
+     "rule": true,
+     "guard": "not linked · unsure now",
+     "bend": 130
+    },
+    {
+     "from": "review",
+     "to": "ignored",
+     "label": "ignore",
+     "rule": true,
+     "guard": "director+ · not linked"
+    }
+   ]
+  },
+  {
+   "id": "capture",
+   "lane": "triage",
+   "label": "Record",
+   "code": "src/capture/LogPage.tsx · convex/capture.ts",
+   "cw": 190,
+   "ch": 80,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0.55
+     ]
+    },
+    {
+     "id": "one",
+     "label": "One student",
+     "at": [
+      0.95,
+      0
+     ]
+    },
+    {
+     "id": "many",
+     "label": "Many students",
+     "sub": "up to 200",
+     "at": [
+      0.95,
+      1.1
+     ]
+    },
+    {
+     "id": "kind",
+     "label": "Kind picked",
+     "at": [
+      2.2,
+      0.55
+     ]
+    },
+    {
+     "id": "saved",
+     "label": "Entry saved",
+     "tone": "ok",
+     "sub": "signal · low",
+     "at": [
+      3.7,
+      -0.15
+     ]
+    },
+    {
+     "id": "concern",
+     "label": "Concern sent",
+     "tone": "bad",
+     "sub": "signal · indicator",
+     "at": [
+      3.7,
+      1.25
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "one",
+     "label": "find"
+    },
+    {
+     "from": "i",
+     "to": "many",
+     "label": "pick a group"
+    },
+    {
+     "from": "one",
+     "to": "kind"
+    },
+    {
+     "from": "many",
+     "to": "kind"
+    },
+    {
+     "from": "kind",
+     "to": "saved",
+     "label": "save",
+     "effect": "sensitive text hidden"
+    },
+    {
+     "from": "kind",
+     "to": "concern",
+     "label": "raise",
+     "guard": "one student · note · severity",
+     "effect": "audited"
+    }
+   ]
+  },
+  {
+   "id": "attendance",
+   "lane": "triage",
+   "label": "Attendance file",
+   "code": "src/import/ImportPage.tsx · convex/attendance.ts",
+   "cw": 172,
+   "ch": 100,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "read",
+     "label": "File read",
+     "at": [
+      0.8,
+      0
+     ]
+    },
+    {
+     "id": "mapped",
+     "label": "Columns set",
+     "at": [
+      1.95,
+      0
+     ]
+    },
+    {
+     "id": "previewed",
+     "label": "Previewed",
+     "tone": "work",
+     "sub": "below 85% listed",
+     "at": [
+      3.1,
+      0
+     ]
+    },
+    {
+     "id": "saved",
+     "label": "Saved",
+     "tone": "ok",
+     "final": true,
+     "sub": "one row per period",
+     "at": [
+      4.3,
+      0
+     ]
+    },
+    {
+     "id": "refused",
+     "label": "Refused",
+     "tone": "bad",
+     "sub": "no header · no rows · > 4000 · no column",
+     "at": [
+      2.55,
+      1.5
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "read",
+     "label": "choose CSV"
+    },
+    {
+     "from": "read",
+     "to": "mapped",
+     "label": "map"
+    },
+    {
+     "from": "mapped",
+     "to": "previewed",
+     "label": "preview"
+    },
+    {
+     "from": "previewed",
+     "to": "mapped",
+     "label": "change"
+    },
+    {
+     "from": "previewed",
+     "to": "saved",
+     "label": "commit",
+     "guard": "period named",
+     "effect": "audited"
+    },
+    {
+     "from": "mapped",
+     "to": "refused",
+     "label": "✕"
+    },
+    {
+     "from": "previewed",
+     "to": "refused",
+     "label": "✕"
+    },
+    {
+     "from": "refused",
+     "to": "mapped",
+     "label": "fix"
+    }
+   ]
+  },
+  {
+   "id": "funnel",
+   "lane": "triage",
+   "label": "Signal to issue",
+   "code": "convex/indicators.ts · convex/issues.ts raiseIssue",
+   "cw": 180,
+   "ch": 88,
+   "nodes": [
+    {
+     "id": "signal",
+     "label": "Signal",
+     "tone": "ok",
+     "sub": "on the student trail",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "risky",
+     "kind": "check",
+     "label": "Risk, not low?",
+     "at": [
+      1.1,
+      0
+     ]
+    },
+    {
+     "id": "trail",
+     "label": "Trail only",
+     "tone": "done",
+     "at": [
+      1.1,
+      1.25
+     ]
+    },
+    {
+     "id": "ind",
+     "label": "Indicator",
+     "tone": "wait",
+     "sub": "level only rises",
+     "at": [
+      2.2,
+      0
+     ]
+    },
+    {
+     "id": "serious",
+     "kind": "check",
+     "label": "High or critical?",
+     "at": [
+      3.3,
+      0
+     ]
+    },
+    {
+     "id": "watch",
+     "label": "Watch only",
+     "tone": "done",
+     "at": [
+      3.3,
+      1.25
+     ]
+    },
+    {
+     "id": "same",
+     "kind": "check",
+     "label": "Same kind open?",
+     "at": [
+      4.45,
+      0
+     ]
+    },
+    {
+     "id": "bump",
+     "label": "Severity raised",
+     "tone": "done",
+     "sub": "if worse",
+     "at": [
+      4.45,
+      1.25
+     ]
+    },
+    {
+     "id": "opened",
+     "label": "Issue opened",
+     "tone": "bad",
+     "sub": "director · open",
+     "at": [
+      5.9,
+      0
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "signal",
+     "to": "risky"
+    },
+    {
+     "from": "risky",
+     "to": "trail",
+     "label": "no"
+    },
+    {
+     "from": "risky",
+     "to": "ind",
+     "label": "yes",
+     "effect": "upsert"
+    },
+    {
+     "from": "ind",
+     "to": "serious"
+    },
+    {
+     "from": "serious",
+     "to": "watch",
+     "label": "no"
+    },
+    {
+     "from": "serious",
+     "to": "same",
+     "label": "yes"
+    },
+    {
+     "from": "same",
+     "to": "bump",
+     "label": "yes"
+    },
+    {
+     "from": "same",
+     "to": "opened",
+     "label": "no",
+     "effect": "student at risk · due by severity"
+    }
+   ]
+  },
+  {
+   "id": "issue",
+   "lane": "core",
+   "label": "Issue",
+   "machine": "issue",
+   "code": "convex/states.ts issueStepRefusal · convex/issues.ts",
+   "cw": 170,
+   "ch": 84,
+   "notes": "An officer acts only on issues named to them. An office acts on every issue at or below its level.",
+   "nodes": [
+    {
+     "id": "di",
+     "kind": "initial",
+     "at": [
+      -1.0,
+      1.6
+     ]
+    },
+    {
+     "id": "vc",
+     "label": "VC office",
+     "tone": "work",
+     "layer": "vc",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "dir",
+     "label": "Director office",
+     "tone": "work",
+     "layer": "director",
+     "at": [
+      0,
+      1.6
+     ]
+    },
+    {
+     "id": "off",
+     "label": "Officer",
+     "tone": "work",
+     "layer": "officer",
+     "at": [
+      0,
+      3.3
+     ]
+    },
+    {
+     "id": "wi",
+     "kind": "initial",
+     "at": [
+      1.45,
+      0.3
+     ]
+    },
+    {
+     "id": "open",
+     "label": "Open",
+     "tone": "wait",
+     "value": "open",
+     "at": [
+      2.2,
+      0.3
+     ]
+    },
+    {
+     "id": "asg",
+     "label": "Assigned",
+     "tone": "work",
+     "value": "assigned",
+     "at": [
+      4.3,
+      0.3
+     ]
+    },
+    {
+     "id": "prog",
+     "label": "In progress",
+     "tone": "work",
+     "value": "in_progress",
+     "at": [
+      3.25,
+      2.6
+     ]
+    },
+    {
+     "id": "ci",
+     "kind": "initial",
+     "at": [
+      1.45,
+      3.95
+     ]
+    },
+    {
+     "id": "ontime",
+     "label": "On time",
+     "tone": "ok",
+     "at": [
+      2.2,
+      3.95
+     ]
+    },
+    {
+     "id": "overdue",
+     "label": "Overdue",
+     "tone": "bad",
+     "at": [
+      4.3,
+      3.95
+     ]
+    },
+    {
+     "id": "resolved",
+     "label": "Resolved",
+     "tone": "done",
+     "value": "resolved",
+     "final": true,
+     "at": [
+      7.0,
+      1.9
+     ]
+    }
+   ],
+   "groups": [
+    {
+     "id": "desk",
+     "label": "Holder",
+     "style": "region",
+     "members": [
+      "di",
+      "vc",
+      "dir",
+      "off"
+     ]
+    },
+    {
+     "id": "work",
+     "label": "Work",
+     "style": "region",
+     "members": [
+      "wi",
+      "open",
+      "asg",
+      "prog"
+     ]
+    },
+    {
+     "id": "clock",
+     "label": "Clock",
+     "style": "region",
+     "members": [
+      "ci",
+      "ontime",
+      "overdue"
+     ]
+    },
+    {
+     "id": "live",
+     "label": "Live",
+     "members": [
+      "desk",
+      "work",
+      "clock"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "di",
+     "to": "dir",
+     "label": "raised"
+    },
+    {
+     "from": "dir",
+     "to": "off",
+     "label": "assign",
+     "step": "assign",
+     "guard": "director+",
+     "bend": -110
+    },
+    {
+     "from": "off",
+     "to": "dir",
+     "label": "escalate",
+     "step": "escalate",
+     "guard": "reason",
+     "bend": -110
+    },
+    {
+     "from": "dir",
+     "to": "vc",
+     "label": "escalate",
+     "step": "escalate",
+     "guard": "reason",
+     "bend": -110
+    },
+    {
+     "from": "vc",
+     "to": "dir",
+     "label": "decide",
+     "step": "decide",
+     "guard": "VC · decision",
+     "bend": -110
+    },
+    {
+     "from": "desk",
+     "to": "desk",
+     "label": "assign",
+     "step": "assign",
+     "guard": "target at or below the assigner",
+     "effect": "holder = target's office",
+     "loop": "top"
+    },
+    {
+     "from": "wi",
+     "to": "open"
+    },
+    {
+     "from": "open",
+     "to": "asg",
+     "label": "assign",
+     "step": "assign",
+     "effect": "new due · raiser told"
+    },
+    {
+     "from": "asg",
+     "to": "prog",
+     "label": "start",
+     "step": "start",
+     "guard": "holder"
+    },
+    {
+     "from": "open",
+     "to": "prog",
+     "label": "start",
+     "step": "start",
+     "guard": "holder",
+     "effect": "you hold it",
+     "bend": 80
+    },
+    {
+     "from": "asg",
+     "to": "open",
+     "label": "escalate · decide",
+     "step": [
+      "escalate",
+      "decide"
+     ],
+     "effect": "holder cleared · new due"
+    },
+    {
+     "from": "prog",
+     "to": "open",
+     "label": "escalate · decide",
+     "step": [
+      "escalate",
+      "decide"
+     ],
+     "effect": "holder cleared · new due",
+     "bend": 80
+    },
+    {
+     "from": "asg",
+     "to": "asg",
+     "label": "reassign",
+     "step": "assign",
+     "loop": "top"
+    },
+    {
+     "from": "prog",
+     "to": "prog",
+     "label": "reassign",
+     "step": "assign",
+     "guard": "stays in progress",
+     "loop": "right"
+    },
+    {
+     "from": "ci",
+     "to": "ontime"
+    },
+    {
+     "from": "ontime",
+     "to": "overdue",
+     "label": "due date passes",
+     "guard": "2 · 5 · 10 · 20 days by severity"
+    },
+    {
+     "from": "overdue",
+     "to": "ontime",
+     "label": "new due",
+     "guard": "assign · escalate · decide"
+    },
+    {
+     "from": "live",
+     "to": "resolved",
+     "label": "resolve",
+     "step": "resolve",
+     "guard": "holder · outcome",
+     "effect": "support logged · indicator off · student cleared · raiser told"
+    },
+    {
+     "from": "live",
+     "to": "live",
+     "label": "note",
+     "step": "note",
+     "guard": "holder",
+     "loop": "top-right"
+    },
+    {
+     "from": "live",
+     "to": "live",
+     "label": "raised again",
+     "guard": "same kind",
+     "effect": "severity up if worse",
+     "loop": "bottom-right"
+    }
+   ]
+  },
+  {
+   "id": "student",
+   "lane": "core",
+   "label": "Student",
+   "machine": "student",
+   "code": "convex/issues.ts raiseIssue · clearAtRisk",
+   "cw": 165,
+   "ch": 76,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "active",
+     "label": "Active",
+     "tone": "ok",
+     "value": "active",
+     "at": [
+      0.85,
+      0
+     ]
+    },
+    {
+     "id": "risk",
+     "label": "At risk",
+     "tone": "bad",
+     "value": "at_risk",
+     "at": [
+      2.4,
+      0
+     ]
+    },
+    {
+     "id": "leave",
+     "label": "On leave",
+     "value": "on_leave",
+     "sub": "from the record",
+     "at": [
+      0.85,
+      1.15
+     ]
+    },
+    {
+     "id": "grad",
+     "label": "Graduated",
+     "tone": "done",
+     "value": "graduated",
+     "sub": "from the record",
+     "at": [
+      2.4,
+      1.15
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "active"
+    },
+    {
+     "from": "active",
+     "to": "risk",
+     "label": "issue opened"
+    },
+    {
+     "from": "risk",
+     "to": "active",
+     "label": "last issue solved"
+    }
+   ]
+  },
+  {
+   "id": "indicator",
+   "lane": "core",
+   "label": "Risk indicator",
+   "code": "convex/indicators.ts",
+   "cw": 140,
+   "ch": 82,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "low",
+     "label": "Low",
+     "tone": "ok",
+     "at": [
+      1,
+      0
+     ]
+    },
+    {
+     "id": "med",
+     "label": "Medium",
+     "tone": "wait",
+     "at": [
+      2,
+      0
+     ]
+    },
+    {
+     "id": "high",
+     "label": "High",
+     "tone": "hot",
+     "at": [
+      3,
+      0
+     ]
+    },
+    {
+     "id": "crit",
+     "label": "Critical",
+     "tone": "bad",
+     "at": [
+      4,
+      0
+     ]
+    },
+    {
+     "id": "retired",
+     "label": "Retired",
+     "tone": "done",
+     "final": true,
+     "sub": "kept as history",
+     "at": [
+      2.5,
+      1.45
+     ]
+    }
+   ],
+   "groups": [
+    {
+     "id": "live",
+     "label": "Live",
+     "members": [
+      "low",
+      "med",
+      "high",
+      "crit"
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "live",
+     "label": "found"
+    },
+    {
+     "from": "low",
+     "to": "med",
+     "label": "worse"
+    },
+    {
+     "from": "med",
+     "to": "high",
+     "label": "worse"
+    },
+    {
+     "from": "high",
+     "to": "crit",
+     "label": "worse"
+    },
+    {
+     "from": "live",
+     "to": "retired",
+     "label": "issue solved",
+     "guard": "same kind"
+    }
+   ]
+  },
+  {
+   "id": "inbox",
+   "lane": "core",
+   "label": "Inbox item",
+   "code": "convex/inbox.ts",
+   "cw": 150,
+   "ch": 80,
+   "notes": "Kinds: concern received · picked up · gone up · decided · closed · sources quiet · attendance low.",
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "unread",
+     "label": "Unread",
+     "tone": "wait",
+     "at": [
+      0.9,
+      0
+     ]
+    },
+    {
+     "id": "read",
+     "label": "Read",
+     "tone": "done",
+     "at": [
+      2.2,
+      0
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "unread",
+     "label": "told"
+    },
+    {
+     "from": "unread",
+     "to": "read",
+     "label": "open · mark all"
+    }
+   ]
+  },
+  {
+   "id": "note",
+   "lane": "core",
+   "label": "Sensitive note",
+   "code": "convex/auth.ts · convex/capture.ts revealNote",
+   "cw": 160,
+   "ch": 76,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0.6
+     ]
+    },
+    {
+     "id": "kind",
+     "kind": "check",
+     "label": "Sensitive kind?",
+     "at": [
+      1,
+      0.6
+     ]
+    },
+    {
+     "id": "team",
+     "label": "Team sees",
+     "tone": "ok",
+     "at": [
+      2.35,
+      -0.5
+     ]
+    },
+    {
+     "id": "hidden",
+     "label": "Hidden",
+     "tone": "wait",
+     "sub": "text kept",
+     "at": [
+      2.35,
+      0.6
+     ]
+    },
+    {
+     "id": "blank",
+     "label": "No text kept",
+     "tone": "done",
+     "sub": "clinic · counselling · chaplaincy",
+     "at": [
+      2.35,
+      1.75
+     ]
+    },
+    {
+     "id": "shown",
+     "label": "Shown",
+     "tone": "work",
+     "sub": "to one reader",
+     "at": [
+      3.75,
+      0.6
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "kind"
+    },
+    {
+     "from": "kind",
+     "to": "team",
+     "label": "no"
+    },
+    {
+     "from": "kind",
+     "to": "hidden",
+     "label": "yes"
+    },
+    {
+     "from": "kind",
+     "to": "blank",
+     "label": "health · faith"
+    },
+    {
+     "from": "hidden",
+     "to": "shown",
+     "label": "reveal",
+     "guard": "own unit or director · reason",
+     "effect": "audited"
+    },
+    {
+     "from": "shown",
+     "to": "hidden",
+     "label": "closed"
+    }
+   ]
+  },
+  {
+   "id": "mreq",
+   "lane": "hubs",
+   "label": "Mentor request",
+   "machine": "mentorRequest",
+   "code": "convex/states.ts MENTOR_REQUEST_TRANSITIONS",
+   "cw": 160,
+   "ch": 72,
+   "notes": "Mentorship unit or director+.",
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "pending",
+     "label": "Pending",
+     "tone": "wait",
+     "value": "pending",
+     "at": [
+      0.9,
+      0
+     ]
+    },
+    {
+     "id": "matched",
+     "label": "Matched",
+     "tone": "ok",
+     "value": "matched",
+     "final": true,
+     "at": [
+      2.3,
+      -0.65
+     ]
+    },
+    {
+     "id": "declined",
+     "label": "Declined",
+     "tone": "done",
+     "value": "declined",
+     "final": true,
+     "at": [
+      2.3,
+      0.65
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "pending",
+     "label": "asked"
+    },
+    {
+     "from": "pending",
+     "to": "matched",
+     "label": "match",
+     "rule": true,
+     "guard": "mentor active · has room"
+    },
+    {
+     "from": "pending",
+     "to": "declined",
+     "label": "decline",
+     "rule": true,
+     "effect": "reason kept"
+    }
+   ]
+  },
+  {
+   "id": "pairing",
+   "lane": "hubs",
+   "label": "Pairing",
+   "machine": "pairing",
+   "code": "convex/states.ts MENTOR_ASSIGNMENT_TRANSITIONS",
+   "cw": 165,
+   "ch": 84,
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "active",
+     "label": "Active",
+     "tone": "ok",
+     "value": "active",
+     "at": [
+      0.95,
+      0
+     ]
+    },
+    {
+     "id": "matched",
+     "label": "Matched",
+     "tone": "wait",
+     "value": "matched",
+     "at": [
+      2.45,
+      0
+     ]
+    },
+    {
+     "id": "completed",
+     "label": "Completed",
+     "tone": "done",
+     "value": "completed",
+     "final": true,
+     "at": [
+      0.95,
+      1.3
+     ]
+    },
+    {
+     "id": "declined",
+     "label": "Declined",
+     "tone": "done",
+     "value": "declined",
+     "final": true,
+     "at": [
+      2.45,
+      1.3
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "active",
+     "label": "made"
+    },
+    {
+     "from": "active",
+     "to": "matched",
+     "label": "set back",
+     "rule": true
+    },
+    {
+     "from": "matched",
+     "to": "active",
+     "label": "meeting · set",
+     "rule": true
+    },
+    {
+     "from": "active",
+     "to": "completed",
+     "label": "end",
+     "rule": true
+    },
+    {
+     "from": "matched",
+     "to": "declined",
+     "label": "decline",
+     "rule": true
+    },
+    {
+     "from": "active",
+     "to": "active",
+     "label": "meeting",
+     "effect": "sessions + 1",
+     "loop": "top"
+    }
+   ]
+  },
+  {
+   "id": "mentor",
+   "lane": "hubs",
+   "label": "Mentor",
+   "machine": "mentor",
+   "code": "convex/states.ts mentorStatusOf",
+   "cw": 165,
+   "ch": 76,
+   "notes": "Worked out from live pairings, never stored.",
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "avail",
+     "label": "Available",
+     "tone": "ok",
+     "value": "available",
+     "at": [
+      0.9,
+      0
+     ]
+    },
+    {
+     "id": "full",
+     "label": "At capacity",
+     "tone": "wait",
+     "value": "at_capacity",
+     "at": [
+      2.45,
+      0
+     ]
+    },
+    {
+     "id": "inactive",
+     "label": "Inactive",
+     "tone": "done",
+     "value": "inactive",
+     "sub": "stored flag",
+     "at": [
+      1.68,
+      1.15
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "avail"
+    },
+    {
+     "from": "avail",
+     "to": "full",
+     "label": "pairings reach capacity"
+    },
+    {
+     "from": "full",
+     "to": "avail",
+     "label": "a pairing ends"
+    }
+   ]
+  },
+  {
+   "id": "housing",
+   "lane": "hubs",
+   "label": "Housing issue",
+   "machine": "housing",
+   "code": "convex/states.ts HOUSING_ISSUE_TRANSITIONS",
+   "cw": 165,
+   "ch": 82,
+   "notes": "Residence Life or director+.",
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "open",
+     "label": "Open",
+     "tone": "wait",
+     "value": "open",
+     "at": [
+      0.9,
+      0
+     ]
+    },
+    {
+     "id": "prog",
+     "label": "In progress",
+     "tone": "work",
+     "value": "in_progress",
+     "at": [
+      2.45,
+      0
+     ]
+    },
+    {
+     "id": "resolved",
+     "label": "Resolved",
+     "tone": "done",
+     "value": "resolved",
+     "final": true,
+     "at": [
+      1.68,
+      1.3
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "open",
+     "label": "reported"
+    },
+    {
+     "from": "open",
+     "to": "prog",
+     "label": "start",
+     "rule": true
+    },
+    {
+     "from": "prog",
+     "to": "open",
+     "label": "reopen",
+     "rule": true
+    },
+    {
+     "from": "open",
+     "to": "resolved",
+     "label": "resolve",
+     "rule": true,
+     "guard": "note",
+     "effect": "audited"
+    },
+    {
+     "from": "prog",
+     "to": "resolved",
+     "label": "resolve",
+     "rule": true,
+     "guard": "note",
+     "effect": "audited"
+    }
+   ]
+  },
+  {
+   "id": "election",
+   "lane": "hubs",
+   "label": "Election",
+   "machine": "election",
+   "code": "convex/states.ts electionPhase",
+   "cw": 150,
+   "ch": 70,
+   "notes": "The phase comes from the dates. Nothing stores it.",
+   "nodes": [
+    {
+     "id": "i",
+     "kind": "initial",
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "id": "upcoming",
+     "label": "Upcoming",
+     "value": "upcoming",
+     "at": [
+      0.8,
+      0
+     ]
+    },
+    {
+     "id": "nominations",
+     "label": "Nominations",
+     "tone": "work",
+     "value": "nominations",
+     "at": [
+      2,
+      0
+     ]
+    },
+    {
+     "id": "voting",
+     "label": "Voting",
+     "tone": "work",
+     "value": "voting",
+     "at": [
+      3.15,
+      0
+     ]
+    },
+    {
+     "id": "closed",
+     "label": "Closed",
+     "tone": "done",
+     "value": "closed",
+     "final": true,
+     "at": [
+      4.2,
+      0
+     ]
+    }
+   ],
+   "edges": [
+    {
+     "from": "i",
+     "to": "upcoming"
+    },
+    {
+     "from": "upcoming",
+     "to": "nominations",
+     "label": "opens"
+    },
+    {
+     "from": "nominations",
+     "to": "voting",
+     "label": "votes"
+    },
+    {
+     "from": "voting",
+     "to": "closed",
+     "label": "closes"
+    }
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": "connect.created",
+   "to": "source.i",
+   "label": "creates"
+  },
+  {
+   "from": "webhook.ok",
+   "to": "response.i",
+   "label": "answer"
+  },
+  {
+   "from": "webhook.ok",
+   "to": "run.i2",
+   "label": "logged as a run"
+  },
+  {
+   "from": "webhook.ok",
+   "to": "source.quiet",
+   "label": "answer arrived"
+  },
+  {
+   "from": "source.syncing",
+   "to": "run.i",
+   "label": "opens a run"
+  },
+  {
+   "from": "run.running",
+   "to": "response.i",
+   "label": "batches of 50"
+  },
+  {
+   "from": "response.classified",
+   "to": "funnel.signal",
+   "label": "signal"
+  },
+  {
+   "from": "capture.saved",
+   "to": "funnel.signal",
+   "label": "signal · low"
+  },
+  {
+   "from": "capture.saved",
+   "to": "note.i",
+   "label": "note kept"
+  },
+  {
+   "from": "capture.concern",
+   "to": "funnel.ind",
+   "label": "concern"
+  },
+  {
+   "from": "capture.concern",
+   "to": "inbox.i",
+   "label": "director office told"
+  },
+  {
+   "from": "attendance.saved",
+   "to": "funnel.ind",
+   "label": "below 85% · 10+ classes"
+  },
+  {
+   "from": "attendance.saved",
+   "to": "inbox.i",
+   "label": "director office told"
+  },
+  {
+   "from": "funnel.ind",
+   "to": "indicator.i",
+   "label": "upsert"
+  },
+  {
+   "from": "funnel.opened",
+   "to": "issue.di",
+   "label": "new issue"
+  },
+  {
+   "from": "funnel.opened",
+   "to": "student.risk",
+   "label": "at risk"
+  },
+  {
+   "from": "issue.resolved",
+   "to": "indicator.retired",
+   "label": "same kind"
+  },
+  {
+   "from": "issue.resolved",
+   "to": "student.active",
+   "label": "last one"
+  },
+  {
+   "from": "issue.live",
+   "to": "inbox.i",
+   "label": "raiser told"
+  },
+  {
+   "from": "timers.t0530",
+   "to": "source.quiet",
+   "label": "went quiet"
+  },
+  {
+   "from": "timers.t0530",
+   "to": "inbox.i",
+   "label": "director office told"
+  },
+  {
+   "from": "timers.thour",
+   "to": "run.timeout",
+   "label": "timed out"
+  },
+  {
+   "from": "timers.t11",
+   "to": "run.timeout",
+   "label": "timed out"
+  },
+  {
+   "from": "timers.t0315",
+   "to": "token.gone",
+   "label": "swept"
+  },
+  {
+   "from": "mreq.matched",
+   "to": "pairing.i",
+   "label": "pairing made"
+  },
+  {
+   "from": "pairing.active",
+   "to": "mentor.full",
+   "label": "counts toward"
+  }
+ ]
+}
+</script>
+<script>
+(() => {
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const $ = (s) => document.querySelector(s);
+const stage = $("#stage");
+const layers = { lanes: $("#lanes"), regions: $("#regions"), links: $("#links"), titles: $("#titles") };
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const problems = [];
+
+function el(tag, attrs, parent) {
+	const node = document.createElementNS(NS, tag);
+	for (const key in attrs) node.setAttribute(key, attrs[key]);
+	if (parent) parent.appendChild(node);
+	return node;
+}
+function html(tag, attrs, parent) {
+	const node = document.createElement(tag);
+	for (const key in attrs) {
+		if (key === "text") node.textContent = attrs[key];
+		else node.setAttribute(key, attrs[key]);
+	}
+	if (parent) parent.appendChild(node);
+	return node;
+}
+
+let MODEL;
+try {
+	MODEL = JSON.parse($("#model").textContent);
+} catch (error) {
+	showProblems([`The model is not valid JSON: ${error.message}`]);
+	return;
+}
+
+const family = getComputedStyle(document.body).fontFamily;
+const FONT = {
+	node: `600 13px ${family}`,
+	check: `500 12px ${family}`,
+	sub: `400 10.5px ${family}`,
+	ev: `600 11.5px ${family}`,
+	gd: `400 10.5px ${family}`,
+	title: `650 15px ${family}`,
+	code: `400 10.5px ${getComputedStyle(document.documentElement).getPropertyValue("--mono")}`,
+};
+const measurer = document.createElement("canvas").getContext("2d");
+const widths = new Map();
+function textW(text, font) {
+	const key = `${font}|${text}`;
+	let width = widths.get(key);
+	if (width === undefined) {
+		measurer.font = font;
+		width = measurer.measureText(text).width;
+		widths.set(key, width);
+	}
+	return width;
+}
+
+const union = (a, b) => (!a ? { ...b } : !b ? a : { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
+const grow = (b, l, t = l, r = l, d = t) => ({ x0: b.x0 - l, y0: b.y0 - t, x1: b.x1 + r, y1: b.y1 + d });
+const boxOf = (e) => ({ x0: e.x - e.w / 2, y0: e.y - e.h / 2, x1: e.x + e.w / 2, y1: e.y + e.h / 2 });
+const pointBox = (p) => ({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+
+const lanes = MODEL.lanes.map((lane) => ({ ...lane, regions: [] }));
+const laneById = new Map(lanes.map((lane) => [lane.id, lane]));
+const ents = new Map();
+const refs = new Map();
+const regions = [];
+const edges = [];
+const links = [];
+
+function nodeSize(n) {
+	switch (n.kind) {
+		case "initial":
+			return [14, 14];
+		case "final":
+			return [22, 22];
+		case "check":
+			return [Math.max(textW(n.label, FONT.check) + 44, 92), 30];
+		case "timer":
+			return [Math.max(textW(n.label, FONT.node), n.sub ? textW(n.sub, FONT.sub) : 0) + 54, 46];
+		default: {
+			const w = Math.max(textW(n.label, FONT.node), n.sub ? textW(n.sub, FONT.sub) : 0) + 32;
+			return [Math.max(w, 92), n.sub ? 46 : 34];
+		}
+	}
+}
+const DEFAULT_TONE = { check: "check", timer: "time" };
+
+for (const src of MODEL.regions) {
+	const lane = laneById.get(src.lane);
+	if (!lane) {
+		problems.push(`Part "${src.id}" names a lane that does not exist: ${src.lane}`);
+		continue;
+	}
+	const R = { type: "region", ref: `@${src.id}`, id: src.id, src, lane, label: src.label, code: src.code || "", notes: src.notes || "", nodes: [], groups: [], edges: [] };
+	refs.set(R.ref, R);
+	const cw = src.cw ?? 170;
+	const ch = src.ch ?? 84;
+	for (const n of src.nodes) {
+		const ref = `${src.id}.${n.id}`;
+		if (ents.has(ref)) problems.push(`Two things in "${src.id}" share the id ${n.id}`);
+		const [w, h] = nodeSize(n);
+		const kind = n.kind || "state";
+		const N = {
+			type: "node", ref, local: n.id, region: R, kind, label: n.label || "", sub: n.sub || "",
+			tone: n.tone || DEFAULT_TONE[kind] || "neutral", final: !!n.final,
+			x: n.at[0] * cw, y: n.at[1] * ch, w, h, round: kind === "initial" || kind === "final", parent: null,
+		};
+		ents.set(ref, N);
+		refs.set(ref, N);
+		R.nodes.push(N);
+	}
+	for (const g of src.groups || []) {
+		const ref = `${src.id}.${g.id}`;
+		const G = { type: "group", ref, local: g.id, region: R, label: g.label || "", style: g.style || "compound", memberIds: g.members, members: [], parent: null };
+		ents.set(ref, G);
+		refs.set(ref, G);
+		R.groups.push(G);
+	}
+	for (const G of R.groups) {
+		for (const id of G.memberIds) {
+			const M = ents.get(`${src.id}.${id}`);
+			if (!M) problems.push(`Group "${G.ref}" lists a member that does not exist: ${id}`);
+			else if (M.parent) problems.push(`"${M.ref}" sits in two groups`);
+			else {
+				M.parent = G;
+				G.members.push(M);
+			}
+		}
+	}
+	(src.edges || []).forEach((e, index) => {
+		const from = ents.get(`${src.id}.${e.from}`);
+		const to = ents.get(`${src.id}.${e.to}`);
+		if (!from || !to) {
+			problems.push(`Move ${src.id} #${index} (${e.from} → ${e.to}) points at something that does not exist`);
+			return;
+		}
+		const E = { type: "edge", ref: `${src.id}#${index}`, src: e, region: R, from, to, label: e.label || "", guard: e.guard || "", effect: e.effect || "" };
+		refs.set(E.ref, E);
+		edges.push(E);
+		R.edges.push(E);
+	});
+	lane.regions.push(R);
+	regions.push(R);
+}
+
+const ancestors = (x) => {
+	const out = [];
+	for (let p = x.parent; p; p = p.parent) out.push(p);
+	return out;
+};
+function leafNodes(x, out = new Set()) {
+	if (x.type === "node") out.add(x);
+	else for (const m of x.members) leafNodes(m, out);
+	return out;
+}
+const nameOf = (x) => (x.type === "region" ? x.label : x.kind === "initial" ? "Start" : x.kind === "final" ? "End" : x.label || "(unnamed)");
+
+function boundary(ent, tx, ty) {
+	const dx = tx - ent.x;
+	const dy = ty - ent.y;
+	if (!dx && !dy) return { x: ent.x, y: ent.y };
+	if (ent.round) {
+		const r = ent.w / 2;
+		const len = Math.hypot(dx, dy);
+		return { x: ent.x + (dx / len) * r, y: ent.y + (dy / len) * r };
+	}
+	const s = Math.min(dx ? ent.w / 2 / Math.abs(dx) : Infinity, dy ? ent.h / 2 / Math.abs(dy) : Infinity);
+	return { x: ent.x + dx * s, y: ent.y + dy * s };
+}
+
+const SIDE = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
+function loopGeom(A, spec, size) {
+	const [base, corner] = spec.split("-");
+	const [nx, ny] = SIDE[base] || SIDE.top;
+	const tx = -ny;
+	const ty = nx;
+	let bx = A.x + (nx * A.w) / 2;
+	let by = A.y + (ny * A.h) / 2;
+	if (corner && SIDE[corner]) {
+		const along = nx === 0 ? A.w : A.h;
+		const offset = along / 2 - Math.min(64, along / 4);
+		bx += SIDE[corner][0] * offset;
+		by += SIDE[corner][1] * offset;
+	}
+	const s = 12;
+	const r = 44;
+	const P0 = { x: bx - tx * s, y: by - ty * s };
+	const P3 = { x: bx + tx * s, y: by + ty * s };
+	const C1 = { x: P0.x + nx * r - tx * 18, y: P0.y + ny * r - ty * 18 };
+	const C2 = { x: P3.x + nx * r + tx * 18, y: P3.y + ny * r + ty * 18 };
+	const reach = size ? (nx ? size.full.w : size.full.h) / 2 + 2 : 0;
+	const mid = { x: bx + nx * (r * 0.75 + reach), y: by + ny * (r * 0.75 + reach) };
+	return { d: `M${P0.x},${P0.y}C${C1.x},${C1.y} ${C2.x},${C2.y} ${P3.x},${P3.y}`, mid, samples: [P0, P3, mid, { x: mid.x - tx * 22, y: mid.y - ty * 22 }, { x: mid.x + tx * 22, y: mid.y + ty * 22 }] };
+}
+function curveGeom(A, B, bend) {
+	const dx = B.x - A.x;
+	const dy = B.y - A.y;
+	const len = Math.hypot(dx, dy) || 1;
+	const C = { x: (A.x + B.x) / 2 + (-dy / len) * bend, y: (A.y + B.y) / 2 + (dx / len) * bend };
+	const P0 = boundary(A, C.x, C.y);
+	const P2 = boundary(B, C.x, C.y);
+	const at = (t) => ({ x: (1 - t) ** 2 * P0.x + 2 * (1 - t) * t * C.x + t * t * P2.x, y: (1 - t) ** 2 * P0.y + 2 * (1 - t) * t * C.y + t * t * P2.y });
+	const d = bend ? `M${P0.x},${P0.y}Q${C.x},${C.y} ${P2.x},${P2.y}` : `M${P0.x},${P0.y}L${P2.x},${P2.y}`;
+	return { d, mid: at(0.5), samples: [P0, at(0.25), at(0.5), at(0.75), P2] };
+}
+function labelSize(E) {
+	if (!E.label) return null;
+	const lines = [];
+	if (E.guard) lines.push({ cls: "gd", text: `[${E.guard}]` });
+	if (E.effect) lines.push({ cls: "fx", text: `/ ${E.effect}` });
+	const ev = textW(E.label, FONT.ev);
+	const widest = Math.max(ev, ...lines.map((line) => textW(line.text, FONT.gd)));
+	return { lines, short: { w: ev + 16, h: 20 }, full: { w: widest + 18, h: 21 + lines.length * 14 } };
+}
+function resolveBends(list) {
+	const pairs = new Map();
+	for (const E of list) {
+		if (E.from === E.to) continue;
+		const key = [E.from.ref, E.to.ref].sort().join("|");
+		if (!pairs.has(key)) pairs.set(key, []);
+		pairs.get(key).push(E);
+	}
+	for (const pair of pairs.values()) {
+		const forward = pair.filter((E) => E.from === pair[0].from);
+		const backward = pair.filter((E) => E.from !== pair[0].from);
+		const both = forward.length > 0 && backward.length > 0;
+		for (const side of [forward, backward]) {
+			side.forEach((E, i) => {
+				E.bend = typeof E.src.bend === "number" ? E.src.bend : both ? 34 + i * 36 : (i - (side.length - 1) / 2) * 38;
+			});
+		}
+	}
+}
+function shapeEdge(E) {
+	E.size = labelSize(E);
+	E.geo = E.from === E.to ? loopGeom(E.from, E.src.loop || "top", E.size) : curveGeom(E.from, E.to, E.bend || 0);
+	let b = null;
+	for (const p of E.geo.samples) b = union(b, pointBox(p));
+	if (E.size) {
+		const f = E.size.full;
+		b = union(b, { x0: E.geo.mid.x - f.w / 2, y0: E.geo.mid.y - f.h / 2, x1: E.geo.mid.x + f.w / 2, y1: E.geo.mid.y + f.h / 2 });
+	}
+	E.box = b;
+}
+
+const PAD = 34;
+const HEAD = 46;
+for (const R of regions) {
+	resolveBends(R.edges);
+	const nodeEdges = R.edges.filter((E) => E.from.type === "node" && E.to.type === "node");
+	for (const E of nodeEdges) shapeEdge(E);
+	const groups = [...R.groups].sort((a, b) => ancestors(b).length - ancestors(a).length);
+	for (const G of groups) {
+		let b = null;
+		for (const M of G.members) b = union(b, M.box || boxOf(M));
+		const inner = leafNodes(G);
+		for (const E of nodeEdges) if (inner.has(E.from) && inner.has(E.to)) b = union(b, E.box);
+		if (!b) {
+			problems.push(`Group "${G.ref}" is empty`);
+			b = { x0: 0, y0: 0, x1: 40, y1: 40 };
+		}
+		const pad = G.style === "region" ? 16 : 20;
+		G.box = grow(b, pad, pad + (G.label ? 22 : 0), pad, pad);
+		G.x = (G.box.x0 + G.box.x1) / 2;
+		G.y = (G.box.y0 + G.box.y1) / 2;
+		G.w = G.box.x1 - G.box.x0;
+		G.h = G.box.y1 - G.box.y0;
+	}
+	for (const E of R.edges) if (!E.geo) shapeEdge(E);
+	let b = null;
+	for (const N of R.nodes) b = union(b, boxOf(N));
+	for (const G of R.groups) b = union(b, G.box);
+	for (const E of R.edges) b = union(b, E.box);
+	const titleW = textW(R.label, FONT.title) + 60;
+	if (b.x1 - b.x0 < titleW) b.x1 = b.x0 + titleW;
+	R.box = grow(b, PAD, PAD + HEAD, PAD, PAD);
+	R.w = R.box.x1 - R.box.x0;
+	R.h = R.box.y1 - R.box.y0;
+}
+
+const LANE_GAP = 170;
+const REGION_GAP = 64;
+const LANE_TOP = 120;
+let cursorX = 0;
+let worldH = 0;
+for (const lane of lanes) {
+	lane.w = Math.max(320, ...lane.regions.map((R) => R.w));
+	let y = LANE_TOP;
+	for (const R of lane.regions) {
+		R.ox = cursorX + (lane.w - R.w) / 2 - R.box.x0;
+		R.oy = y - R.box.y0;
+		R.world = { x0: R.box.x0 + R.ox, y0: R.box.y0 + R.oy, x1: R.box.x1 + R.ox, y1: R.box.y1 + R.oy };
+		y += R.h + REGION_GAP;
+	}
+	lane.x = cursorX;
+	lane.h = y - REGION_GAP;
+	lane.world = { x0: cursorX, y0: 0, x1: cursorX + lane.w, y1: lane.h };
+	worldH = Math.max(worldH, lane.h);
+	cursorX += lane.w + LANE_GAP;
+}
+const WORLD = { x0: -60, y0: 0, x1: cursorX - LANE_GAP + 60, y1: worldH + 40 };
+const worldBox = (x) => {
+	if (x.type === "region") return x.world;
+	if (x.type === "edge") return grow({ x0: x.box.x0 + x.region.ox, y0: x.box.y0 + x.region.oy, x1: x.box.x1 + x.region.ox, y1: x.box.y1 + x.region.oy }, 20);
+	if (x.type === "link") return grow(x.box, 20);
+	const b = x.box || boxOf(x);
+	return { x0: b.x0 + x.region.ox, y0: b.y0 + x.region.oy, x1: b.x1 + x.region.ox, y1: b.y1 + x.region.oy };
+};
+const worldEnt = (x) => ({ x: x.x + x.region.ox, y: x.y + x.region.oy, w: x.w, h: x.h, round: x.round });
+
+for (const [index, L] of (MODEL.links || []).entries()) {
+	const from = ents.get(L.from);
+	const to = ents.get(L.to);
+	if (!from || !to) {
+		problems.push(`Flow #${index} (${L.from} → ${L.to}) points at something that does not exist`);
+		continue;
+	}
+	const A = worldEnt(from);
+	const B = worldEnt(to);
+	const dx = B.x - A.x;
+	const dy = B.y - A.y;
+	let P0;
+	let P3;
+	let C1;
+	let C2;
+	if (Math.abs(dx) > (A.w + B.w) / 2 + 60) {
+		const s = Math.sign(dx);
+		P0 = { x: A.x + (s * A.w) / 2, y: A.y };
+		P3 = { x: B.x - (s * B.w) / 2, y: B.y };
+		const k = Math.max(80, Math.abs(P3.x - P0.x) * 0.45);
+		C1 = { x: P0.x + s * k, y: P0.y };
+		C2 = { x: P3.x - s * k, y: P3.y };
+	} else {
+		const s = Math.sign(dy) || 1;
+		P0 = { x: A.x, y: A.y + (s * A.h) / 2 };
+		P3 = { x: B.x, y: B.y - (s * B.h) / 2 };
+		const k = Math.max(80, Math.abs(P3.y - P0.y) * 0.45);
+		const sway = Math.abs(dx) < 30 ? 120 : 0;
+		C1 = { x: P0.x + sway, y: P0.y + s * k };
+		C2 = { x: P3.x + sway, y: P3.y - s * k };
+	}
+	const at = (t) => ({
+		x: (1 - t) ** 3 * P0.x + 3 * (1 - t) ** 2 * t * C1.x + 3 * (1 - t) * t * t * C2.x + t ** 3 * P3.x,
+		y: (1 - t) ** 3 * P0.y + 3 * (1 - t) ** 2 * t * C1.y + 3 * (1 - t) * t * t * C2.y + t ** 3 * P3.y,
+	});
+	const mid = at(0.5);
+	let box = null;
+	for (const t of [0, 0.25, 0.5, 0.75, 1]) box = union(box, pointBox(at(t)));
+	const Lk = { type: "link", ref: `~${index}`, from, to, label: L.label || "", d: `M${P0.x},${P0.y}C${C1.x},${C1.y} ${C2.x},${C2.y} ${P3.x},${P3.y}`, mid, box };
+	refs.set(Lk.ref, Lk);
+	links.push(Lk);
+}
+
+const outOf = new Map();
+const inOf = new Map();
+const linksOf = new Map();
+const push = (map, key, value) => {
+	if (!map.has(key)) map.set(key, []);
+	map.get(key).push(value);
+};
+for (const E of edges) {
+	push(outOf, E.from, E);
+	if (E.to !== E.from) push(inOf, E.to, E);
+}
+for (const L of links) {
+	push(linksOf, L.from, L);
+	push(linksOf, L.to, L);
+}
+
+function render() {
+	for (const lane of lanes) {
+		el("text", { class: "lane-title", "data-lane": lane.id, x: lane.x + lane.w / 2, y: LANE_TOP - 34, "text-anchor": "middle", style: `--lane:var(--lane-${lane.id})` }, layers.lanes).textContent = lane.label;
+	}
+	for (const R of regions) renderRegion(R);
+	for (const L of links) {
+		const g = el("g", { class: "link", "data-ref": L.ref }, layers.links);
+		el("path", { class: "hit", d: L.d }, g);
+		el("path", { class: "line", d: L.d }, g);
+		if (L.label) {
+			const w = textW(L.label, FONT.ev) + 18;
+			const tag = el("g", { class: "ltag", transform: `translate(${L.mid.x},${L.mid.y})` }, g);
+			el("rect", { x: -w / 2, y: -11, width: w, height: 22, rx: 11 }, tag);
+			el("text", { x: 0, y: 0.5 }, tag).textContent = L.label;
+		}
+		L.el = g;
+	}
+}
+
+function renderRegion(R) {
+	const g = el("g", { class: "region", "data-lane": R.lane.id, transform: `translate(${R.ox},${R.oy})` }, layers.regions);
+	R.el = g;
+	const b = R.box;
+	el("rect", { class: "rbg", x: b.x0, y: b.y0, width: R.w, height: R.h, rx: 22 }, g);
+	const head = el("g", { class: "rhead", "data-ref": R.ref, transform: `translate(${b.x0 + 24},${b.y0 + 30})` }, g);
+	el("rect", { x: -12, y: -16, width: R.w - 24, height: 32, fill: "transparent" }, head);
+	el("circle", { class: "ldot", cx: 0, cy: 0, r: 4.5 }, head);
+	el("text", { class: "rtitle", x: 13, y: 0.5 }, head).textContent = R.label;
+	if (R.code) {
+		const fits = textW(R.label, FONT.title) + textW(R.code, FONT.code) + 80 < R.w;
+		el("text", fits ? { class: "rcode", x: R.w - 48, y: 0.5, "text-anchor": "end" } : { class: "rcode", x: 13, y: 20 }, head).textContent = R.code;
+	}
+	const groupLayer = el("g", {}, g);
+	const edgeLayer = el("g", {}, g);
+	const labelLayer = el("g", {}, g);
+	const nodeLayer = el("g", {}, g);
+	const byDepth = [...R.groups].sort((a, c) => ancestors(a).length - ancestors(c).length);
+	for (const G of byDepth) {
+		const gg = el("g", { class: `group s-${G.style}`, "data-ref": G.ref }, groupLayer);
+		el("rect", { class: "gbody", x: G.box.x0, y: G.box.y0, width: G.w, height: G.h, rx: G.style === "region" ? 12 : 16 }, gg);
+		if (G.label) el("text", { class: "gtitle", x: G.box.x0 + 14, y: G.box.y0 + 17 }, gg).textContent = G.label;
+		G.el = gg;
+	}
+	for (const E of R.edges) {
+		const eg = el("g", { class: "edge", "data-ref": E.ref }, edgeLayer);
+		el("path", { class: "hit", d: E.geo.d }, eg);
+		el("path", { class: "line", d: E.geo.d }, eg);
+		E.el = eg;
+		if (!E.size) continue;
+		const lg = el("g", { class: "lbl", "data-ref": E.ref, transform: `translate(${E.geo.mid.x},${E.geo.mid.y})` }, labelLayer);
+		const s = E.size.short;
+		const short = el("g", { class: "short" }, lg);
+		el("rect", { x: -s.w / 2, y: -s.h / 2, width: s.w, height: s.h, rx: s.h / 2 }, short);
+		el("text", { class: "ev", x: 0, y: 0.5 }, short).textContent = E.label;
+		const f = E.size.full;
+		const full = el("g", { class: "full" }, lg);
+		el("rect", { x: -f.w / 2, y: -f.h / 2, width: f.w, height: f.h, rx: 9 }, full);
+		let y = -f.h / 2 + 10.5;
+		el("text", { class: "ev", x: 0, y }, full).textContent = E.label;
+		for (const line of E.size.lines) {
+			y += 14;
+			el("text", { class: line.cls, x: 0, y }, full).textContent = line.text;
+		}
+		E.lblEl = lg;
+	}
+	for (const N of R.nodes) renderNode(N, nodeLayer);
+	const big = el("g", { class: "bigt" }, layers.titles);
+	R.big = el("text", { class: "bigtitle", x: (R.world.x0 + R.world.x1) / 2, y: (R.world.y0 + R.world.y1) / 2 }, big);
+	R.big.textContent = R.label;
+}
+
+function renderNode(N, parent) {
+	const g = el("g", { class: `node k-${N.kind}${N.final ? " final" : ""}`, "data-ref": N.ref, "data-tone": N.tone, transform: `translate(${N.x},${N.y})` }, parent);
+	N.el = g;
+	const hw = N.w / 2;
+	const hh = N.h / 2;
+	if (N.kind === "initial") {
+		el("circle", { class: "halo", r: 12 }, g);
+		el("circle", { class: "dot", r: 7 }, g);
+		el("circle", { r: 14, fill: "transparent" }, g);
+		return;
+	}
+	if (N.kind === "final") {
+		el("circle", { class: "halo", r: 16 }, g);
+		el("circle", { class: "ring", r: 11 }, g);
+		el("circle", { class: "dot", r: 6 }, g);
+		return;
+	}
+	const rx = N.kind === "check" ? hh : 10;
+	el("rect", { class: "halo", x: -hw - 5, y: -hh - 5, width: N.w + 10, height: N.h + 10, rx: rx + 5 }, g);
+	el("rect", { class: "body", x: -hw, y: -hh, width: N.w, height: N.h, rx }, g);
+	if (N.final) el("rect", { class: "inner", x: -hw + 3.5, y: -hh + 3.5, width: N.w - 7, height: N.h - 7, rx: rx - 3 }, g);
+	let cx = 0;
+	if (N.kind === "check") {
+		el("path", { class: "glyph", d: `M${-hw + 12},0 l5,-5 l5,5 l-5,5z` }, g);
+		cx = 9;
+	} else if (N.kind === "timer") {
+		const ox = -hw + 20;
+		el("circle", { class: "glyph", cx: ox, cy: 0, r: 8 }, g);
+		el("path", { class: "glyph", d: `M${ox},-4.5 V0 L${ox + 3.5},2.5` }, g);
+		cx = 13;
+	} else {
+		el("circle", { class: "pip", cx: -hw + 10, cy: N.sub ? -7 : 0, r: 2.6 }, g);
+		cx = 4;
+	}
+	el("text", { class: "label", x: cx, y: N.sub ? -7 : 0.5, style: N.kind === "check" ? `font:${FONT.check}` : "" }, g).textContent = N.label;
+	if (N.sub) el("text", { class: "sub", x: cx, y: 10 }, g).textContent = N.sub;
+}
+
+render();
+if (problems.length) showProblems(problems);
+
+const view = { x: 0, y: 0, k: 1 };
+let K_MIN = 0.05;
+const K_MAX = 3.2;
+let frame = 0;
+const world = $("#world");
+const zl = $("#zl");
+const dots = $("#dots");
+function lodFor(k) {
+	return k < 0.3 ? "far" : k < 0.56 ? "low" : k < 1.05 ? "mid" : "near";
+}
+function apply() {
+	frame = 0;
+	world.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
+	let spacing = 32 * view.k;
+	while (spacing < 18) spacing *= 2;
+	while (spacing > 36) spacing /= 2;
+	dots.setAttribute("width", spacing);
+	dots.setAttribute("height", spacing);
+	dots.setAttribute("patternTransform", `translate(${view.x % spacing},${view.y % spacing})`);
+	const lod = lodFor(view.k);
+	if (stage.dataset.lod !== lod) stage.dataset.lod = lod;
+	const laneSize = Math.max(26, 13 / view.k);
+	for (const t of layers.lanes.children) t.style.fontSize = `${laneSize}px`;
+	if (lod === "far") {
+		for (const R of regions) {
+			const fit = (R.w * 0.86) / Math.max(4, R.label.length * 0.6);
+			const size = Math.min(15.5 / view.k, fit);
+			R.big.style.fontSize = `${size}px`;
+			R.big.style.strokeWidth = `${size * 0.32}px`;
+		}
+	}
+	zl.textContent = `${Math.round(view.k * 100)}%`;
+	drawMini();
+}
+const schedule = () => {
+	if (frame) return;
+	frame = requestAnimationFrame(apply);
+	setTimeout(() => {
+		if (!frame) return;
+		cancelAnimationFrame(frame);
+		apply();
+	}, 120);
+};
+
+function viewport() {
+	const W = innerWidth;
+	const H = innerHeight;
+	const map = $("#map");
+	const left = W > 760 && !map.classList.contains("closed") ? 258 : 14;
+	const right = !$("#insp").hidden && W > 760 ? 368 : 14;
+	return { left, right: W - right, top: 72, bottom: H - (W > 760 ? 14 : 14), W, H };
+}
+function targetFor(box, maxK = 1.6) {
+	const v = viewport();
+	const w = Math.max(1, box.x1 - box.x0);
+	const h = Math.max(1, box.y1 - box.y0);
+	const k = Math.min(maxK, Math.max(K_MIN, Math.min((v.right - v.left - 40) / w, (v.bottom - v.top - 40) / h)));
+	return { k, cx: (box.x0 + box.x1) / 2, cy: (box.y0 + box.y1) / 2 };
+}
+let anim = 0;
+let landing = 0;
+function stopFly() {
+	cancelAnimationFrame(anim);
+	clearTimeout(landing);
+}
+function flyTo(t, instant) {
+	stopFly();
+	const v = viewport();
+	const sx = (v.left + v.right) / 2;
+	const sy = (v.top + v.bottom) / 2;
+	const end = { k: t.k, x: sx - t.cx * t.k, y: sy - t.cy * t.k };
+	if (instant || reduceMotion) {
+		Object.assign(view, end);
+		schedule();
+		return;
+	}
+	const start = { ...view };
+	const c0 = { x: (sx - start.x) / start.k, y: (sy - start.y) / start.k };
+	const t0 = performance.now();
+	const dur = 520;
+	const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
+	const step = (now) => {
+		const p = Math.min(1, (now - t0) / dur);
+		const e = ease(p);
+		const k = start.k * (t.k / start.k) ** e;
+		const cx = c0.x + (t.cx - c0.x) * e;
+		const cy = c0.y + (t.cy - c0.y) * e;
+		view.k = k;
+		view.x = sx - cx * k;
+		view.y = sy - cy * k;
+		apply();
+		if (p < 1) anim = requestAnimationFrame(step);
+		else clearTimeout(landing);
+	};
+	anim = requestAnimationFrame(step);
+	landing = setTimeout(() => {
+		cancelAnimationFrame(anim);
+		Object.assign(view, end);
+		apply();
+	}, dur + 150);
+}
+const fitAll = (instant) => flyTo(targetFor(WORLD), instant);
+function zoomAt(sx, sy, factor) {
+	const k = Math.min(K_MAX, Math.max(K_MIN, view.k * factor));
+	view.x = sx - (sx - view.x) * (k / view.k);
+	view.y = sy - (sy - view.y) * (k / view.k);
+	view.k = k;
+	schedule();
+}
+function zoomStep(factor) {
+	const v = viewport();
+	const sx = (v.left + v.right) / 2;
+	const sy = (v.top + v.bottom) / 2;
+	const k = Math.min(K_MAX, Math.max(K_MIN, view.k * factor));
+	flyTo({ k, cx: (sx - view.x) / view.k, cy: (sy - view.y) / view.k });
+}
+function reveal(x) {
+	const box = worldBox(x);
+	if (x.type === "region") return flyTo(targetFor(box, 1.25));
+	const v = viewport();
+	const sx0 = box.x0 * view.k + view.x;
+	const sy0 = box.y0 * view.k + view.y;
+	const sx1 = box.x1 * view.k + view.x;
+	const sy1 = box.y1 * view.k + view.y;
+	const visible = sx0 >= v.left && sx1 <= v.right && sy0 >= v.top && sy1 <= v.bottom;
+	if (visible && view.k >= 0.56) return;
+	const fit = targetFor(box, 1.3);
+	flyTo({ ...fit, k: Math.min(fit.k, Math.max(view.k, 1.05)) });
+}
+
+let selected = null;
+const trail = [];
+const hotEls = new Set();
+function lookup(ref) {
+	return refs.get(ref) || null;
+}
+function transitions(x) {
+	const out = [];
+	const seen = new Set();
+	for (const owner of [x, ...ancestors(x)]) {
+		for (const E of outOf.get(owner) || []) {
+			if (seen.has(E)) continue;
+			seen.add(E);
+			out.push({ E, inherited: owner !== x ? owner : null });
+		}
+	}
+	return { out, in: inOf.get(x) || [] };
+}
+function markHot() {
+	for (const node of hotEls) node.classList.remove("hot", "sel", "lit");
+	hotEls.clear();
+	stage.classList.toggle("focusing", !!selected);
+	if (!selected) return;
+	const add = (node) => {
+		if (node) {
+			node.classList.add("hot");
+			hotEls.add(node);
+		}
+	};
+	const addEnt = (x) => {
+		add(x.el);
+		for (const a of ancestors(x)) add(a.el);
+		if (x.type === "group") for (const leaf of leafNodes(x)) add(leaf.el);
+	};
+	const addEdge = (E) => {
+		add(E.el);
+		if (selected.type === "region") {
+			if (E.lblEl) {
+				E.lblEl.classList.add("lit");
+				hotEls.add(E.lblEl);
+			}
+		} else add(E.lblEl);
+		addEnt(E.from);
+		addEnt(E.to);
+	};
+	const x = selected;
+	if (x.type === "node" || x.type === "group") {
+		addEnt(x);
+		const t = transitions(x);
+		for (const { E } of t.out) addEdge(E);
+		for (const E of t.in) addEdge(E);
+		for (const L of linksOf.get(x) || []) {
+			add(L.el);
+			addEnt(L.from);
+			addEnt(L.to);
+		}
+		if (x.type === "group") for (const leaf of leafNodes(x)) for (const E of outOf.get(leaf) || []) if (leafNodes(x).has(E.to)) addEdge(E);
+	} else if (x.type === "edge") {
+		addEdge(x);
+	} else if (x.type === "link") {
+		add(x.el);
+		addEnt(x.from);
+		addEnt(x.to);
+	} else if (x.type === "region") {
+		for (const N of x.nodes) addEnt(N);
+		for (const G of x.groups) add(G.el);
+		for (const E of x.edges) addEdge(E);
+		for (const N of x.nodes) for (const L of linksOf.get(N) || []) {
+			add(L.el);
+			addEnt(L.from);
+			addEnt(L.to);
+		}
+		for (const G of x.groups) for (const L of linksOf.get(G) || []) {
+			add(L.el);
+			addEnt(L.from);
+			addEnt(L.to);
+		}
+	}
+	if (x.el) {
+		x.el.classList.add("sel");
+		hotEls.add(x.el);
+	}
+	if (x.type === "region") add(x.el);
+}
+function select(ref, opts = {}) {
+	const x = ref ? lookup(ref) : null;
+	if (opts.remember !== false && selected && selected !== x) trail.push(selected.ref);
+	if (trail.length > 60) trail.shift();
+	selected = x;
+	markHot();
+	inspect();
+	updateMapList();
+	const hash = x ? `#${encodeURIComponent(x.ref)}` : " ";
+	try {
+		window.history.replaceState(null, "", hash === " " ? location.pathname + location.search : hash);
+	} catch {}
+	if (x && opts.fly) reveal(x);
+	drawMini();
+}
+function goBack() {
+	const ref = trail.pop();
+	if (ref) select(ref, { remember: false, fly: true });
+}
+
+const insp = $("#insp");
+const ibody = $("#ibody");
+const crumb = $("#crumb");
+function toneDot(x, parent) {
+	const dot = html("i", { class: "tone-dot" }, parent);
+	if (x.type === "node") dot.style.setProperty("--tone", `var(--${x.kind === "initial" || x.kind === "final" ? "ink" : x.tone})`);
+	else if (x.type === "group") dot.style.setProperty("--tone", `var(--lane-${x.region.lane.id})`);
+	else if (x.type === "region") dot.style.setProperty("--tone", `var(--lane-${x.lane.id})`);
+	else dot.style.setProperty("--tone", "var(--accent)");
+	return dot;
+}
+function goRow(parent, opts) {
+	const row = html("button", { class: "row", type: "button" }, parent);
+	html("span", { class: "ev", text: opts.ev || "—" }, row);
+	html("span", { class: "ar", text: opts.arrow || "→" }, row);
+	const tg = html("span", { class: "tg" }, row);
+	toneDot(opts.target, tg);
+	html("span", { text: nameOf(opts.target) + (opts.target.region && opts.target.region !== selected?.region && opts.target.type !== "region" ? `  ·  ${opts.target.region.label}` : "") }, tg);
+	if (opts.guard) html("span", { class: "gd", text: `[${opts.guard}]` }, row);
+	if (opts.effect) html("span", { class: "fx", text: `/ ${opts.effect}` }, row);
+	if (opts.inherited) html("span", { class: "inh", text: `from ${opts.inherited}` }, row);
+	row.addEventListener("click", () => select(opts.target.ref, { fly: true }));
+	if (opts.edge) {
+		row.addEventListener("pointerenter", () => peek(opts.edge, true));
+		row.addEventListener("pointerleave", () => peek(opts.edge, false));
+	}
+	return row;
+}
+function section(title, count) {
+	const h = html("h3", {}, ibody);
+	html("span", { text: title }, h);
+	if (count !== undefined) html("span", { text: String(count) }, h);
+}
+function codeChip(code) {
+	if (!code) return;
+	const chip = html("button", { class: "code", type: "button", title: "Copy" }, ibody);
+	html("span", { text: code }, chip);
+	chip.addEventListener("click", () => {
+		navigator.clipboard?.writeText(code).then(() => toast("Copied"), () => toast(code));
+	});
+}
+function tags(list) {
+	if (!list.length) return;
+	const wrap = html("div", { class: "tags" }, ibody);
+	for (const t of list) html("span", { class: "tag", text: t }, wrap);
+}
+function edgeTags(E) {
+	const out = [];
+	const src = E.src;
+	for (const ev of [].concat(src.event || [])) out.push(`event ${ev}`);
+	for (const st of [].concat(src.step || [])) out.push(`step ${st}`);
+	if (src.rule && !src.event) out.push("in the table");
+	return out;
+}
+function nodeTags(N) {
+	const src = N.region.src.nodes.find((n) => n.id === N.local) || {};
+	const out = [];
+	if (src.value) out.push(src.value);
+	if (src.layer) out.push(`layer ${src.layer}`);
+	return out;
+}
+function inspect() {
+	const x = selected;
+	insp.hidden = !x;
+	$("#back").disabled = trail.length === 0;
+	if (!x) return;
+	ibody.textContent = "";
+	const region = x.type === "region" ? x : x.type === "link" ? x.from.region : x.region;
+	crumb.textContent = "";
+	crumb.style.setProperty("--lane", `var(--lane-${region.lane.id})`);
+	html("b", { text: region.lane.label }, crumb);
+	crumb.append(`  /  ${region.label}`);
+	const h = html("h2", {}, ibody);
+	toneDot(x, h);
+	if (x.type === "edge" || x.type === "link") {
+		html("span", { text: x.label || "Move" }, h);
+		section(x.type === "link" ? "Flow" : "Move");
+		goRow(ibody, { ev: "from", target: x.from, arrow: "" });
+		goRow(ibody, { ev: "to", target: x.to, arrow: "" });
+		if (x.guard) html("p", { class: "note", text: `[${x.guard}]` }, ibody);
+		if (x.effect) html("p", { class: "note", text: `/ ${x.effect}`, style: "color:color-mix(in oklab,var(--accent) 80%,var(--ink))" }, ibody);
+		if (x.type === "edge") tags(edgeTags(x));
+		codeChip(region.code);
+		return;
+	}
+	if (x.type === "region") {
+		html("span", { text: x.label }, h);
+		if (x.notes) html("p", { class: "note", text: x.notes }, ibody);
+		const states = x.nodes.filter((N) => N.kind !== "initial" && N.kind !== "final");
+		section("States", states.length);
+		for (const N of states) {
+			const t = transitions(N);
+			goRow(ibody, { ev: N.kind === "check" ? "check" : N.kind === "timer" ? "timer" : `${t.out.length} out`, arrow: "", target: N });
+		}
+		codeChip(x.code);
+		return;
+	}
+	html("span", { text: nameOf(x) }, h);
+	if (x.sub) html("p", { class: "isub", text: x.sub }, ibody);
+	if (x.type === "group") html("p", { class: "isub", text: x.style === "region" ? "Runs side by side with its neighbours" : `Holds ${leafNodes(x).size} states` }, ibody);
+	if (x.type === "node") tags(nodeTags(x));
+	const t = transitions(x);
+	section("Leaves", t.out.length);
+	if (!t.out.length) html("div", { class: "empty", text: x.final || x.kind === "final" ? "Final" : "No way out" }, ibody);
+	for (const { E, inherited } of t.out) goRow(ibody, { ev: E.label, target: E.to, guard: E.guard, effect: E.effect, inherited: inherited ? nameOf(inherited) : "", edge: E });
+	section("Arrives", t.in.length);
+	if (!t.in.length) html("div", { class: "empty", text: "Entered from outside" }, ibody);
+	for (const E of t.in) goRow(ibody, { ev: E.label, arrow: "←", target: E.from, guard: E.guard, edge: E });
+	const flows = linksOf.get(x) || [];
+	if (flows.length) {
+		section("Flows", flows.length);
+		for (const L of flows) {
+			const outgoing = L.from === x;
+			const row = goRow(ibody, { ev: L.label, arrow: outgoing ? "→" : "←", target: outgoing ? L.to : L.from });
+			row.addEventListener("pointerenter", () => L.el.classList.add("peek"));
+			row.addEventListener("pointerleave", () => L.el.classList.remove("peek"));
+		}
+	}
+	if (x.type === "group") {
+		section("Inside", x.members.length);
+		for (const M of x.members) goRow(ibody, { ev: M.type === "group" ? "part" : "state", arrow: "", target: M });
+	}
+	codeChip(region.code);
+}
+
+function peek(E, on) {
+	for (const node of [E.el, E.lblEl]) node?.classList.toggle("peek", on);
+}
+let peeked = [];
+function peekEnt(x) {
+	for (const node of peeked) node.classList.remove("peek");
+	peeked = [];
+	if (!x || (x.type !== "node" && x.type !== "group")) return;
+	const t = transitions(x);
+	for (const E of [...t.out.map((o) => o.E), ...t.in]) for (const node of [E.el, E.lblEl]) if (node) peeked.push(node);
+	for (const L of linksOf.get(x) || []) peeked.push(L.el);
+	for (const node of peeked) node.classList.add("peek");
+}
+
+const pointers = new Map();
+let drag = null;
+let pinch = null;
+function refAt(target) {
+	const hit = target.closest?.("[data-ref]");
+	return hit ? hit.getAttribute("data-ref") : null;
+}
+stage.addEventListener("pointerdown", (e) => {
+	try {
+		stage.setPointerCapture(e.pointerId);
+	} catch {}
+	pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+	stopFly();
+	if (pointers.size === 2) {
+		const [a, b] = [...pointers.values()];
+		pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+		drag = null;
+		return;
+	}
+	drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false, ref: refAt(e.target) };
+});
+stage.addEventListener("pointermove", (e) => {
+	if (!pointers.has(e.pointerId)) {
+		const ref = refAt(e.target);
+		const x = ref ? lookup(ref) : null;
+		if (x !== peekEnt.last) {
+			peekEnt.last = x;
+			peekEnt(x);
+		}
+		return;
+	}
+	pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+	if (pinch && pointers.size === 2) {
+		const [a, b] = [...pointers.values()];
+		const d = Math.hypot(a.x - b.x, a.y - b.y);
+		const mx = (a.x + b.x) / 2;
+		const my = (a.y + b.y) / 2;
+		view.x += mx - pinch.mx;
+		view.y += my - pinch.my;
+		zoomAt(mx, my, d / pinch.d);
+		pinch = { d, mx, my };
+		return;
+	}
+	if (!drag) return;
+	const dx = e.clientX - drag.x;
+	const dy = e.clientY - drag.y;
+	if (!drag.moved && Math.hypot(dx, dy) > 4) {
+		drag.moved = true;
+		stage.classList.add("dragging");
+	}
+	if (drag.moved) {
+		view.x = drag.vx + dx;
+		view.y = drag.vy + dy;
+		schedule();
+	}
+});
+function endPointer(e) {
+	pointers.delete(e.pointerId);
+	if (pointers.size < 2) pinch = null;
+	if (drag && pointers.size === 0) {
+		if (!drag.moved && e.type === "pointerup") {
+			const ref = drag.ref;
+			if (ref) select(ref);
+			else if (selected) select(null);
+		}
+		drag = null;
+		stage.classList.remove("dragging");
+	}
+}
+stage.addEventListener("pointerup", endPointer);
+stage.addEventListener("pointercancel", endPointer);
+stage.addEventListener("pointerleave", () => peekEnt(null));
+stage.addEventListener("dblclick", (e) => {
+	const ref = refAt(e.target);
+	const host = e.target.closest?.(".region");
+	const x = ref ? lookup(ref) : host ? regions.find((R) => R.el === host) : null;
+	if (!x) return fitAll();
+	const region = x.type === "region" ? x : x.type === "link" ? x.from.region : x.region;
+	flyTo(targetFor(region.world, 1.4));
+});
+stage.addEventListener(
+	"wheel",
+	(e) => {
+		e.preventDefault();
+		stopFly();
+		if (e.shiftKey && !e.ctrlKey) {
+			view.x -= e.deltaY || e.deltaX;
+			schedule();
+			return;
+		}
+		const unit = e.deltaMode === 1 ? 0.05 : e.deltaMode === 2 ? 1 : e.ctrlKey ? 0.012 : 0.0016;
+		zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * unit));
+	},
+	{ passive: false },
+);
+
+const mini = $("#mini");
+const mctx = mini.getContext("2d");
+const MINI_W = 214;
+const miniScale = MINI_W / (WORLD.x1 - WORLD.x0);
+const MINI_H = Math.min(170, Math.max(70, (WORLD.y1 - WORLD.y0) * miniScale));
+const miniK = Math.min(miniScale, MINI_H / (WORLD.y1 - WORLD.y0));
+const miniOx = (MINI_W - (WORLD.x1 - WORLD.x0) * miniK) / 2;
+const miniOy = (MINI_H - (WORLD.y1 - WORLD.y0) * miniK) / 2;
+function sizeMini() {
+	const dpr = devicePixelRatio || 1;
+	mini.width = MINI_W * dpr;
+	mini.height = MINI_H * dpr;
+	mini.style.width = `${MINI_W}px`;
+	mini.style.height = `${MINI_H}px`;
+	mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+let cssVars = {};
+function readVars() {
+	const cs = getComputedStyle(document.documentElement);
+	cssVars = {};
+	for (const name of ["bg", "accent", "line-strong", "lane-access", "lane-intake", "lane-triage", "lane-core", "lane-hubs", "ink"]) cssVars[name] = cs.getPropertyValue(`--${name}`).trim();
+}
+const mx = (x) => miniOx + (x - WORLD.x0) * miniK;
+const my = (y) => miniOy + (y - WORLD.y0) * miniK;
+function drawMini() {
+	mctx.clearRect(0, 0, MINI_W, MINI_H);
+	const activeRegion = selected ? (selected.type === "region" ? selected : selected.type === "link" ? selected.from.region : selected.region) : null;
+	for (const R of regions) {
+		const c = cssVars[`lane-${R.lane.id}`];
+		mctx.globalAlpha = activeRegion && activeRegion !== R ? 0.18 : 0.42;
+		mctx.fillStyle = c;
+		mctx.fillRect(mx(R.world.x0), my(R.world.y0), (R.world.x1 - R.world.x0) * miniK, (R.world.y1 - R.world.y0) * miniK);
+		if (R === activeRegion) {
+			mctx.globalAlpha = 1;
+			mctx.strokeStyle = cssVars.accent;
+			mctx.lineWidth = 1.5;
+			mctx.strokeRect(mx(R.world.x0), my(R.world.y0), (R.world.x1 - R.world.x0) * miniK, (R.world.y1 - R.world.y0) * miniK);
+		}
+	}
+	mctx.globalAlpha = 1;
+	const x0 = (0 - view.x) / view.k;
+	const y0 = (0 - view.y) / view.k;
+	const x1 = (innerWidth - view.x) / view.k;
+	const y1 = (innerHeight - view.y) / view.k;
+	mctx.strokeStyle = cssVars.ink;
+	mctx.lineWidth = 1.2;
+	mctx.strokeRect(mx(x0), my(y0), (x1 - x0) * miniK, (y1 - y0) * miniK);
+}
+let miniDrag = false;
+function miniJump(e) {
+	const r = mini.getBoundingClientRect();
+	const wx = WORLD.x0 + (e.clientX - r.left - miniOx) / miniK;
+	const wy = WORLD.y0 + (e.clientY - r.top - miniOy) / miniK;
+	view.x = innerWidth / 2 - wx * view.k;
+	view.y = innerHeight / 2 - wy * view.k;
+	schedule();
+}
+mini.addEventListener("pointerdown", (e) => {
+	miniDrag = true;
+	try {
+		mini.setPointerCapture(e.pointerId);
+	} catch {}
+	stopFly();
+	miniJump(e);
+});
+mini.addEventListener("pointermove", (e) => miniDrag && miniJump(e));
+mini.addEventListener("pointerup", () => (miniDrag = false));
+mini.addEventListener("pointercancel", () => (miniDrag = false));
+
+const mapList = $("#mapList");
+const mapRows = new Map();
+for (const lane of lanes) {
+	const head = html("button", { class: "lane-h", type: "button", style: `--lane:var(--lane-${lane.id})` }, mapList);
+	html("i", {}, head);
+	html("span", { text: lane.label }, head);
+	head.addEventListener("click", () => {
+		select(null);
+		flyTo(targetFor(grow(lane.world, 30), 1));
+	});
+	for (const R of lane.regions) {
+		const row = html("button", { class: "reg", type: "button" }, mapList);
+		html("span", { text: R.label }, row);
+		html("small", { text: String(R.nodes.filter((N) => N.kind !== "initial" && N.kind !== "final").length) }, row);
+		row.addEventListener("click", () => select(R.ref, { fly: true }));
+		mapRows.set(R, row);
+	}
+}
+function updateMapList() {
+	const active = selected ? (selected.type === "region" ? selected : selected.type === "link" ? selected.from.region : selected.region) : null;
+	for (const [R, row] of mapRows) row.classList.toggle("on", R === active);
+}
+$("#mapToggle").addEventListener("click", () => {
+	const map = $("#map");
+	map.classList.toggle("closed");
+	localStorage.setItem("sef-chart-map", map.classList.contains("closed") ? "closed" : "open");
+});
+
+const q = $("#q");
+const results = $("#results");
+const index = [];
+for (const N of ents.values()) {
+	if (N.type === "node" && N.kind !== "initial" && N.kind !== "final") index.push({ ref: N.ref, text: N.label, meta: N.region.label, kind: N.kind === "check" ? "check" : N.kind === "timer" ? "timer" : "state", tone: N.tone, extra: N.sub });
+	if (N.type === "group" && N.label) index.push({ ref: N.ref, text: N.label, meta: N.region.label, kind: "group" });
+}
+for (const R of regions) index.push({ ref: R.ref, text: R.label, meta: R.lane.label, kind: "part" });
+for (const E of edges) if (E.label && E.label !== "✕") index.push({ ref: E.ref, text: E.label, meta: `${nameOf(E.from)} → ${nameOf(E.to)}`, kind: "move", extra: `${E.guard} ${E.effect}` });
+const KIND_RANK = { part: 0, state: 1, group: 1, check: 2, timer: 2, move: 3 };
+function score(entry, needle) {
+	const text = entry.text.toLowerCase();
+	if (text === needle) return 10;
+	if (text.startsWith(needle)) return 8;
+	if (new RegExp(`\\b${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text)) return 6;
+	if (text.includes(needle)) return 4;
+	if (entry.meta.toLowerCase().includes(needle)) return 2;
+	if ((entry.extra || "").toLowerCase().includes(needle)) return 1;
+	return 0;
+}
+let hits = [];
+let cursor = 0;
+function runSearch() {
+	const needle = q.value.trim().toLowerCase();
+	results.textContent = "";
+	hits = [];
+	if (!needle) {
+		results.classList.remove("open");
+		return;
+	}
+	hits = index
+		.map((entry) => ({ entry, s: score(entry, needle) }))
+		.filter((h) => h.s > 0)
+		.sort((a, b) => b.s - a.s || KIND_RANK[a.entry.kind] - KIND_RANK[b.entry.kind] || a.entry.text.localeCompare(b.entry.text))
+		.slice(0, 9)
+		.map((h) => h.entry);
+	cursor = 0;
+	if (!hits.length) {
+		html("div", { class: "empty", style: "padding:8px 10px", text: "Nothing matches" }, results);
+	}
+	hits.forEach((entry, i) => {
+		const row = html("button", { class: `res${i === 0 ? " on" : ""}`, type: "button", role: "option" }, results);
+		html("span", { class: "k", text: entry.kind }, row);
+		html("span", { class: "t", text: entry.text }, row);
+		html("span", { class: "m", text: entry.meta }, row);
+		row.addEventListener("pointerdown", (e) => e.preventDefault());
+		row.addEventListener("click", () => choose(i));
+	});
+	results.classList.add("open");
+}
+function choose(i) {
+	const entry = hits[i];
+	if (!entry) return;
+	q.value = "";
+	runSearch();
+	q.blur();
+	select(entry.ref, { fly: true });
+}
+q.addEventListener("input", runSearch);
+q.addEventListener("blur", () => setTimeout(() => results.classList.remove("open"), 120));
+q.addEventListener("focus", runSearch);
+q.addEventListener("keydown", (e) => {
+	if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+		e.preventDefault();
+		if (!hits.length) return;
+		cursor = (cursor + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
+		[...results.children].forEach((row, i) => row.classList.toggle("on", i === cursor));
+	} else if (e.key === "Enter") {
+		e.preventDefault();
+		choose(cursor);
+	} else if (e.key === "Escape") {
+		q.value = "";
+		runSearch();
+		q.blur();
+	}
+});
+
+function setToggle(name, on) {
+	const button = document.querySelector(`[data-toggle=${name}]`);
+	button.setAttribute("aria-pressed", String(on));
+	if (name === "flows") stage.classList.toggle("noflows", !on);
+	if (name === "detail") stage.classList.toggle("detail", on);
+	localStorage.setItem(`sef-chart-${name}`, on ? "on" : "off");
+}
+for (const button of document.querySelectorAll("[data-toggle]")) {
+	button.addEventListener("click", () => setToggle(button.dataset.toggle, button.getAttribute("aria-pressed") !== "true"));
+}
+function setTheme(theme) {
+	document.documentElement.dataset.theme = theme;
+	localStorage.setItem("sef-chart-theme", theme);
+	readVars();
+	drawMini();
+}
+$("#theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+const legend = $("#legend");
+$("#help").addEventListener("click", () => (legend.hidden = !legend.hidden));
+legend.addEventListener("click", (e) => e.stopPropagation());
+$("#back").addEventListener("click", goBack);
+$("#close").addEventListener("click", () => select(null));
+$("#fitSel").addEventListener("click", () => selected && flyTo(targetFor(worldBox(selected), 1.6)));
+for (const button of document.querySelectorAll("[data-z]")) {
+	button.addEventListener("click", () => {
+		const z = button.dataset.z;
+		if (z === "fit") fitAll();
+		else zoomStep(z === "in" ? 1.5 : 1 / 1.5);
+	});
+}
+
+let toastTimer = 0;
+function toast(text) {
+	const t = $("#toast");
+	t.textContent = text;
+	t.classList.add("on");
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => t.classList.remove("on"), 1400);
+}
+function showProblems(list) {
+	const box = document.getElementById("err");
+	box.hidden = false;
+	box.textContent = `The chart model has ${list.length} problem${list.length === 1 ? "" : "s"}:\n${list.join("\n")}`;
+	console.error(list);
+}
+
+addEventListener("keydown", (e) => {
+	if (e.target instanceof HTMLInputElement) return;
+	if (e.metaKey || e.ctrlKey || e.altKey) return;
+	const pan = e.shiftKey ? 240 : 90;
+	switch (e.key) {
+		case "/":
+			e.preventDefault();
+			q.focus();
+			q.select();
+			break;
+		case "Escape":
+			if (!legend.hidden) legend.hidden = true;
+			else select(null);
+			break;
+		case "0":
+			fitAll();
+			break;
+		case "f":
+		case "F":
+			if (selected) flyTo(targetFor(worldBox(selected), 1.6));
+			else fitAll();
+			break;
+		case "+":
+		case "=":
+			zoomStep(1.5);
+			break;
+		case "-":
+		case "_":
+			zoomStep(1 / 1.5);
+			break;
+		case "ArrowLeft":
+			view.x += pan;
+			schedule();
+			break;
+		case "ArrowRight":
+			view.x -= pan;
+			schedule();
+			break;
+		case "ArrowUp":
+			view.y += pan;
+			schedule();
+			break;
+		case "ArrowDown":
+			view.y -= pan;
+			schedule();
+			break;
+		case "Backspace":
+			e.preventDefault();
+			goBack();
+			break;
+		case "l":
+		case "L":
+			setToggle("flows", stage.classList.contains("noflows"));
+			break;
+		case "d":
+		case "D":
+			setToggle("detail", !stage.classList.contains("detail"));
+			break;
+		case "?":
+			legend.hidden = !legend.hidden;
+			break;
+		default:
+			return;
+	}
+});
+addEventListener("pointerdown", (e) => {
+	if (!legend.hidden && !legend.contains(e.target) && !$("#help").contains(e.target)) legend.hidden = true;
+});
+let untouched = true;
+for (const type of ["pointerdown", "wheel", "keydown"]) addEventListener(type, () => (untouched = false), { capture: true, passive: true });
+addEventListener("resize", () => {
+	K_MIN = Math.min(0.08, targetFor(WORLD).k * 0.6);
+	sizeMini();
+	if (untouched && !selected) fitAll(true);
+	else schedule();
+});
+addEventListener("hashchange", () => {
+	const ref = decodeURIComponent(location.hash.slice(1));
+	if (ref && lookup(ref) && lookup(ref) !== selected) select(ref, { fly: true });
+});
+
+const storedTheme = localStorage.getItem("sef-chart-theme");
+document.documentElement.dataset.theme = storedTheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+if (localStorage.getItem("sef-chart-map") === "closed" || innerWidth < 1100) $("#map").classList.add("closed");
+setToggle("flows", localStorage.getItem("sef-chart-flows") !== "off");
+setToggle("detail", localStorage.getItem("sef-chart-detail") === "on");
+readVars();
+sizeMini();
+K_MIN = Math.min(0.08, targetFor(WORLD).k * 0.6);
+const initial = decodeURIComponent(location.hash.slice(1));
+if (initial && lookup(initial)) {
+	select(initial, { remember: false });
+	const x = lookup(initial);
+	flyTo(x.type === "region" ? targetFor(x.world, 1.25) : { ...targetFor(worldBox(x), 1.3), k: 1.1 }, true);
+} else {
+	fitAll(true);
+}
+apply();
+window.__chart = { refs, view, select, fitAll, problems, lodFor };
+})();
+
+</script>
+</body>
+</html>
