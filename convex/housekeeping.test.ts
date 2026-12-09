@@ -87,7 +87,9 @@ describe("an election", () => {
 			}),
 		);
 
-		const rows = await t.query(api.studentLife.elections, {});
+		const rows = await t.query(api.studentLife.elections, {
+			token: "live-token",
+		});
 		const phases = new Map(rows.map((row) => [row.title, row.phase]));
 
 		expect(phases.get("Test Election")).toBe("voting");

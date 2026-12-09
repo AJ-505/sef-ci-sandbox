@@ -25,6 +25,13 @@ Every flow in the system is drawn as one state chart in
 pan, zoom, search and walk from state to state. A test fails when the chart
 and the state tables in `convex/states.ts` disagree.
 
+The whole system, from the people who use it down to the tables, is drawn in
+[docs/architecture.html](docs/architecture.html). Read it from the top down,
+and select any box to see what it calls, reads and writes. The page is drawn
+from the code. When you add a module, a screen or a table, run
+`pnpm architecture` to redraw it. A test fails when the page and the code
+disagree.
+
 ## Run it locally
 
 ```bash
@@ -71,5 +78,6 @@ NODE_OPTIONS="--dns-result-order=ipv4first --no-network-family-autoselection" pn
 ```bash
 pnpm exec tsc -p tsconfig.json && pnpm exec tsc -p convex/tsconfig.json
 pnpm check
+pnpm test
 pnpm build
 ```

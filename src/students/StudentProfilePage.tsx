@@ -8,23 +8,19 @@ import {
 	TOUCHPOINT_LABELS,
 	UNIT_LABELS,
 } from "@convex/constants";
-import { useConvexMutation } from "@convex-dev/react-query";
+import { isSerious, mostSevereFirst } from "@convex/severity";
 import {
 	ArrowLeft,
 	BookOpen,
 	Heartbeat,
 	House,
-	LockKey,
 	Student,
 	Wallet,
 } from "@phosphor-icons/react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
 import {
 	Avatar,
 	Badge,
-	Button,
 	cx,
 	EmptyState,
 	Panel,
@@ -32,17 +28,17 @@ import {
 	PanelHeader,
 	RiskBadge,
 } from "@/design-system/ui";
-import { errorText } from "@/lib/errors";
 import {
 	formatDate,
 	formatDecimal,
 	formatPercent,
 	relativeTime,
 } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { compareLevel, DOMAIN_COLOR_VAR, RISK_BG } from "@/lib/risk";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { DOMAIN_COLOR_VAR, RISK_BG } from "@/lib/risk";
+import { useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
+import { SignalText } from "@/students/SignalText";
 
 const DOMAIN_ICON: Record<
 	SignalDomain,
@@ -59,13 +55,9 @@ const DOMAIN_ICON: Record<
 
 export function StudentProfilePage() {
 	const { studentId } = useParams({ from: "/students/$studentId" });
-	const { token } = useActor();
-	const { data: profile } = useSuspenseQuery(
-		convexQuery(api.analytics.studentProfile, {
-			token,
-			studentId: studentId as never,
-		}),
-	);
+	const { data: profile } = useStaffQuery(api.analytics.studentProfile, {
+		studentId,
+	});
 
 	if (!profile) {
 		return (
@@ -93,7 +85,7 @@ export function StudentProfilePage() {
 	} = profile;
 	const activeIndicators = indicators
 		.filter((indicator) => indicator.active)
-		.sort((a, b) => compareLevel(a.level, b.level));
+		.sort((a, b) => mostSevereFirst(a.level, b.level));
 	const totalSignals = signals.length;
 
 	return (
@@ -191,9 +183,7 @@ export function StudentProfilePage() {
 								<ol className="relative ml-2 border-l border-border">
 									{signals.slice(0, 24).map((signal) => {
 										const Icon = DOMAIN_ICON[signal.domain];
-										const negative =
-											signal.severity === "high" ||
-											signal.severity === "critical";
+										const negative = isSerious(signal.severity);
 										return (
 											<li key={signal._id} className="relative py-2.5 pl-5">
 												<span
@@ -221,17 +211,10 @@ export function StudentProfilePage() {
 																<Badge tone="outline">{signal.value}%</Badge>
 															) : null}
 														</div>
-														{signal.redacted ? (
-															<RedactedNote
-																studentName={student.fullName}
-																logId={signal.logId}
-																revealable={signal.revealable}
-															/>
-														) : (
-															<p className="text-xs text-muted">
-																{signal.detail}
-															</p>
-														)}
+														<SignalText
+															signal={signal}
+															studentName={student.fullName}
+														/>
 														<p className="mt-0.5 text-[11px] text-faint">
 															{TOUCHPOINT_LABELS[signal.source]} ·{" "}
 															{relativeTime(signal.occurredAt)}
@@ -344,95 +327,6 @@ export function StudentProfilePage() {
 				</div>
 			</PageBody>
 		</>
-	);
-}
-
-function RedactedNote({
-	studentName,
-	logId,
-	revealable,
-}: {
-	studentName: string;
-	logId: string | undefined;
-	revealable: boolean;
-}) {
-	const { token } = useActor();
-	const [open, setOpen] = useState(false);
-	const [reason, setReason] = useState("");
-	const [note, setNote] = useState<string | null>(null);
-	const reveal = useMutation({
-		mutationFn: useConvexMutation(api.capture.revealNote),
-	});
-
-	if (note !== null) {
-		return (
-			<p className="text-xs text-ink-soft">
-				{note}
-				<span className="ml-1 text-[10px] text-faint">
-					(revealed, and recorded)
-				</span>
-			</p>
-		);
-	}
-
-	if (!logId || !revealable || !open) {
-		return (
-			<p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-				<LockKey size={12} />
-				This is a restricted record. The text is hidden.
-				{logId && revealable ? (
-					<button
-						type="button"
-						className="font-medium text-accent hover:underline"
-						onClick={() => setOpen(true)}
-					>
-						Reveal it
-					</button>
-				) : null}
-			</p>
-		);
-	}
-
-	return (
-		<div className="flex flex-col gap-2">
-			<p className="text-xs text-muted">
-				Say why you need to read {studentName}&apos;s restricted note. The
-				reason is written to the audit log with your name.
-			</p>
-			<input
-				value={reason}
-				onChange={(event) => setReason(event.target.value)}
-				placeholder="Reason (at least a few words)"
-				aria-label="Reason for revealing a restricted note"
-				className="h-8 w-full rounded-md border border-border bg-panel px-2 text-xs text-ink placeholder:text-faint focus:border-accent focus:outline-none"
-			/>
-			<div className="flex items-center gap-2">
-				<Button
-					variant="primary"
-					size="sm"
-					disabled={reason.trim().length < 8 || reveal.isPending}
-					onClick={async () => {
-						if (!logId) return;
-						const result = await reveal.mutateAsync({
-							token,
-							logId: logId as never,
-							reason,
-						});
-						setNote(result.note);
-					}}
-				>
-					Reveal and record
-				</Button>
-				<Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-					Cancel
-				</Button>
-				{reveal.error ? (
-					<span className="text-[11px] text-risk-critical">
-						{errorText(reveal.error)}
-					</span>
-				) : null}
-			</div>
-		</div>
 	);
 }
 

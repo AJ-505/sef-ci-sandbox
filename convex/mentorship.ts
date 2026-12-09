@@ -1,11 +1,10 @@
 import { ConvexError, v } from 'convex/values'
-import { requireUnitOrOffice } from './auth'
-import { mutation, query } from './_generated/server'
+import { requireUnitOrOffice, staffMutation, staffQuery } from './access'
 import type { Id } from './_generated/dataModel'
 import { mentorshipRequestStatus } from './constants'
 import { canMoveMentorAssignment, canMoveMentorRequest, mentorStatusOf } from './states'
 
-export const hubSummary = query({
+export const hubSummary = staffQuery({
   args: {},
   handler: async (ctx) => {
     const mentors = await ctx.db.query('mentors').collect()
@@ -37,7 +36,7 @@ export const hubSummary = query({
   },
 })
 
-export const mentorDirectory = query({
+export const mentorDirectory = staffQuery({
   args: {},
   handler: async (ctx) => {
     const mentors = await ctx.db.query('mentors').take(200)
@@ -69,7 +68,7 @@ export const mentorDirectory = query({
   },
 })
 
-export const requests = query({
+export const requests = staffQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db
@@ -97,7 +96,7 @@ export const requests = query({
   },
 })
 
-export const assignments = query({
+export const assignments = staffQuery({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db
@@ -127,10 +126,10 @@ export const assignments = query({
   },
 })
 
-export const assignMentor = mutation({
-  args: { token: v.string(), requestId: v.id('mentorRequests'), mentorId: v.id('mentors') },
-  handler: async (ctx, { token, requestId, mentorId }) => {
-    await requireUnitOrOffice(ctx, token, 'mentoring', 'match a mentor')
+export const assignMentor = staffMutation({
+  args: { requestId: v.id('mentorRequests'), mentorId: v.id('mentors') },
+  handler: async (ctx, { requestId, mentorId }) => {
+    requireUnitOrOffice(ctx.actor, 'mentoring', 'match a mentor')
     const request = await ctx.db.get(requestId)
     if (!request) throw new ConvexError('Mentor request not found.')
     if (!canMoveMentorRequest(request.status, 'matched')) {
@@ -169,11 +168,11 @@ export const assignMentor = mutation({
  * A request that cannot be met is declined, and the reason is kept. A
  * request that is still open can only be matched or declined.
  */
-export const declineRequest = mutation({
-  args: { token: v.string(), requestId: v.id('mentorRequests'), reason: v.optional(v.string()) },
+export const declineRequest = staffMutation({
+  args: { requestId: v.id('mentorRequests'), reason: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { token, requestId, reason }) => {
-    await requireUnitOrOffice(ctx, token, 'mentoring', 'decline a mentor request')
+  handler: async (ctx, { requestId, reason }) => {
+    requireUnitOrOffice(ctx.actor, 'mentoring', 'decline a mentor request')
     const request = await ctx.db.get(requestId)
     if (!request) throw new ConvexError('Mentor request not found.')
     if (!canMoveMentorRequest(request.status, 'declined')) {
@@ -191,11 +190,11 @@ export const declineRequest = mutation({
  * A pairing moves from matched to active when the first meeting is written
  * down, and from active to completed when it ends. Nothing else is allowed.
  */
-export const setAssignmentStatus = mutation({
-  args: { token: v.string(), assignmentId: v.id('mentorAssignments'), status: mentorshipRequestStatus },
+export const setAssignmentStatus = staffMutation({
+  args: { assignmentId: v.id('mentorAssignments'), status: mentorshipRequestStatus },
   returns: v.null(),
-  handler: async (ctx, { token, assignmentId, status }) => {
-    await requireUnitOrOffice(ctx, token, 'mentoring', 'change a mentor match')
+  handler: async (ctx, { assignmentId, status }) => {
+    requireUnitOrOffice(ctx.actor, 'mentoring', 'change a mentor match')
     const assignment = await ctx.db.get(assignmentId)
     if (!assignment) throw new ConvexError('Assignment not found.')
     if (!canMoveMentorAssignment(assignment.status, status)) {
@@ -215,11 +214,11 @@ export const setAssignmentStatus = mutation({
  * A meeting that was written down. The count of sessions is the truth about
  * a pairing, and a pairing that has had a meeting is an active pairing.
  */
-export const logSession = mutation({
-  args: { token: v.string(), assignmentId: v.id('mentorAssignments') },
+export const logSession = staffMutation({
+  args: { assignmentId: v.id('mentorAssignments') },
   returns: v.null(),
-  handler: async (ctx, { token, assignmentId }) => {
-    await requireUnitOrOffice(ctx, token, 'mentoring', 'record a mentoring session')
+  handler: async (ctx, { assignmentId }) => {
+    requireUnitOrOffice(ctx.actor, 'mentoring', 'record a mentoring session')
     const assignment = await ctx.db.get(assignmentId)
     if (!assignment) throw new ConvexError('Assignment not found.')
     if (assignment.status === 'completed' || assignment.status === 'declined') {

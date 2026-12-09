@@ -8,10 +8,10 @@
  * @module
  */
 
+import type * as access from "../access.js";
 import type * as analytics from "../analytics.js";
 import type * as attendance from "../attendance.js";
 import type * as audit from "../audit.js";
-import type * as auth from "../auth.js";
 import type * as capture from "../capture.js";
 import type * as classification from "../classification.js";
 import type * as constants from "../constants.js";
@@ -19,6 +19,7 @@ import type * as crons from "../crons.js";
 import type * as csv from "../csv.js";
 import type * as dataSources from "../dataSources.js";
 import type * as demoForms from "../demoForms.js";
+import type * as findings from "../findings.js";
 import type * as forms from "../forms.js";
 import type * as housekeeping from "../housekeeping.js";
 import type * as http from "../http.js";
@@ -28,12 +29,14 @@ import type * as ingest from "../ingest.js";
 import type * as issues from "../issues.js";
 import type * as mentorship from "../mentorship.js";
 import type * as migrations from "../migrations.js";
+import type * as privacy from "../privacy.js";
 import type * as reports from "../reports.js";
 import type * as residence from "../residence.js";
 import type * as seed from "../seed.js";
 import type * as seedDesks from "../seedDesks.js";
 import type * as seedSources from "../seedSources.js";
 import type * as session from "../session.js";
+import type * as severity from "../severity.js";
 import type * as sourceState from "../sourceState.js";
 import type * as states from "../states.js";
 import type * as studentLife from "../studentLife.js";
@@ -45,10 +48,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  access: typeof access;
   analytics: typeof analytics;
   attendance: typeof attendance;
   audit: typeof audit;
-  auth: typeof auth;
   capture: typeof capture;
   classification: typeof classification;
   constants: typeof constants;
@@ -56,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   csv: typeof csv;
   dataSources: typeof dataSources;
   demoForms: typeof demoForms;
+  findings: typeof findings;
   forms: typeof forms;
   housekeeping: typeof housekeeping;
   http: typeof http;
@@ -65,12 +69,14 @@ declare const fullApi: ApiFromModules<{
   issues: typeof issues;
   mentorship: typeof mentorship;
   migrations: typeof migrations;
+  privacy: typeof privacy;
   reports: typeof reports;
   residence: typeof residence;
   seed: typeof seed;
   seedDesks: typeof seedDesks;
   seedSources: typeof seedSources;
   session: typeof session;
+  severity: typeof severity;
   sourceState: typeof sourceState;
   states: typeof states;
   studentLife: typeof studentLife;

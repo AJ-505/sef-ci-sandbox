@@ -1,13 +1,14 @@
-import { v } from 'convex/values'
-import { action, internalQuery, mutation, query } from './_generated/server'
-import type { QueryCtx } from './_generated/server'
-import { api, internal } from './_generated/api'
+import { ConvexError, v } from 'convex/values'
+import type { FunctionArgs } from 'convex/server'
+import { internalQuery } from './_generated/server'
+import type { ActionCtx, QueryCtx } from './_generated/server'
+import { internal } from './_generated/api'
+import { staffAction, staffMutation, staffQuery } from './access'
 import type { Id } from './_generated/dataModel'
 import { fetchForm, getAccessToken, listForms, listResponses } from './forms.client'
 import type { FormsClientConfig, FormsOwnerConfig } from './forms.client'
 import { buildDemoResponses, findTemplate } from './demoForms'
 import type { DemoStudent } from './demoForms'
-import { requireOutranks } from './auth'
 
 const DEFAULT_BASE_URL = 'https://forms.cloud.microsoft'
 const BATCH_SIZE = 50
@@ -39,6 +40,16 @@ interface SourceConfig {
   secretRef?: string
 }
 
+type Incoming = FunctionArgs<typeof internal.ingest.ingestBatch>['responses']
+
+interface Tally {
+  fetched: number
+  inserted: number
+  skipped: number
+  signals: number
+  needsReview: number
+}
+
 type AvailableFormsResult =
   | { ok: true; ownerLabel: string; forms: Array<{ id: string; title: string; rowCount: number }> }
   | { ok: false; message: string; detail: string }
@@ -61,52 +72,33 @@ async function loadOffice(ctx: QueryCtx): Promise<OfficeConnection | null> {
   }
 }
 
-function ownerClientConfig(office: OfficeConnection): FormsOwnerConfig {
-  const clientSecret = process.env[office.secretRef]
-  if (!clientSecret) {
-    throw new Error(`The environment variable ${office.secretRef} is not set on this deployment.`)
-  }
-  return {
-    baseUrl: office.apiBaseUrl ?? DEFAULT_BASE_URL,
-    tokenUrl: office.tokenUrl ?? `https://login.microsoftonline.com/${office.tenantId}/oauth2/v2.0/token`,
-    tenantId: office.tenantId,
-    clientId: office.clientId,
-    clientSecret,
-    ownerType: office.ownerType,
-    ownerId: office.ownerId,
-  }
+function secretFrom(secretRef: string) {
+  const secret = process.env[secretRef]
+  if (!secret) throw new ConvexError(`The environment variable ${secretRef} is not set on this deployment.`)
+  return secret
 }
 
-/**
- * A source may carry its own connection details, from before the office
- * connection existed. Those win. Anything it leaves out comes from the one
- * office connection, so a staff member connecting a form only picks the form.
- */
-function resolveClientConfig(config: SourceConfig, office: OfficeConnection | null): FormsClientConfig {
-  const formId = config.formId
-  if (!formId) throw new Error('This source has no form chosen yet. Pick a Microsoft Form first.')
-
+function ownerClientConfig(config: SourceConfig, office: OfficeConnection | null): FormsOwnerConfig {
   const tenantId = config.tenantId ?? office?.tenantId ?? process.env.MS_FORMS_TENANT_ID
   const clientId = config.clientId ?? office?.clientId ?? process.env.MS_FORMS_CLIENT_ID
   const ownerId = config.ownerId ?? office?.ownerId ?? process.env.MS_FORMS_OWNER_ID
   if (!tenantId || !clientId || !ownerId) {
-    throw new Error('Microsoft Forms is not connected for the office yet.')
+    throw new ConvexError('Microsoft Forms is not connected for the office yet.')
   }
-
-  const secretRef = config.secretRef ?? office?.secretRef ?? DEFAULT_SECRET_REF
-  const clientSecret = process.env[secretRef]
-  if (!clientSecret) throw new Error(`The environment variable ${secretRef} is not set on this deployment.`)
-
   return {
     baseUrl: config.apiBaseUrl ?? office?.apiBaseUrl ?? DEFAULT_BASE_URL,
     tokenUrl: config.tokenUrl ?? office?.tokenUrl ?? `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
     tenantId,
     clientId,
-    clientSecret,
+    clientSecret: secretFrom(config.secretRef ?? office?.secretRef ?? DEFAULT_SECRET_REF),
     ownerType: config.ownerType ?? office?.ownerType ?? 'user',
     ownerId,
-    formId,
   }
+}
+
+function formClientConfig(config: SourceConfig, office: OfficeConnection | null): FormsClientConfig {
+  if (!config.formId) throw new ConvexError('This source has no form chosen yet. Pick a Microsoft Form first.')
+  return { ...ownerClientConfig(config, office), formId: config.formId }
 }
 
 function messageOf(error: unknown): string {
@@ -119,12 +111,55 @@ function syncErrorText(message: string): string {
   return NETWORK_ERROR.test(message) ? `Could not reach Microsoft. ${message}` : message
 }
 
+async function runIngestion(
+  ctx: ActionCtx,
+  sourceId: Id<'dataSources'>,
+  trigger: string,
+  fetchResponses: () => Promise<Incoming>,
+): Promise<Tally> {
+  const runId = await ctx.runMutation(internal.ingest.startRun, { sourceId, trigger })
+  await ctx.scheduler.runAfter(RUN_TIMEOUT_MS, internal.ingest.timeoutRun, { runId, sourceId })
+  const tally: Tally = { fetched: 0, inserted: 0, skipped: 0, signals: 0, needsReview: 0 }
+  try {
+    const responses = await fetchResponses()
+    for (let start = 0; start < responses.length; start += BATCH_SIZE) {
+      const stats = await ctx.runMutation(internal.ingest.ingestBatch, { sourceId, responses: responses.slice(start, start + BATCH_SIZE) })
+      tally.fetched += stats.fetched
+      tally.inserted += stats.inserted
+      tally.skipped += stats.skipped
+      tally.signals += stats.signals
+      tally.needsReview += stats.needsReview
+    }
+    await ctx.runMutation(internal.ingest.finishRun, { runId, sourceId, status: 'complete', ...tally })
+    return tally
+  } catch (error) {
+    const message = syncErrorText(messageOf(error))
+    await ctx.runMutation(internal.ingest.finishRun, { runId, sourceId, status: 'error', ...tally, error: message })
+    throw new ConvexError(message)
+  }
+}
+
+async function demoResponses(ctx: ActionCtx, templateKey: string, count: number, seed: number): Promise<Incoming> {
+  const template = findTemplate(templateKey)
+  if (!template) throw new ConvexError(`Unknown demo template: ${templateKey}`)
+  const students: DemoStudent[] = await ctx.runQuery(internal.forms.sampleStudents, { limit: 200 })
+  return buildDemoResponses(template, students, count, seed)
+}
+
+async function liveResponses(ctx: ActionCtx, config: SourceConfig, maxResponses: number): Promise<Incoming> {
+  const office = await ctx.runQuery(internal.forms.officeConnectionInternal, {})
+  const clientConfig = formClientConfig(config, office)
+  const accessToken = await getAccessToken(clientConfig)
+  const form = await fetchForm(clientConfig, accessToken)
+  return listResponses(clientConfig, accessToken, form, { pageSize: 100, maxResponses })
+}
+
 export const officeConnectionInternal = internalQuery({
   args: {},
   handler: (ctx) => loadOffice(ctx),
 })
 
-export const officeConnection = query({
+export const officeConnection = staffQuery({
   args: {},
   handler: async (ctx) => {
     const office = await loadOffice(ctx)
@@ -144,9 +179,9 @@ export const officeConnection = query({
   },
 })
 
-export const saveOfficeConnection = mutation({
+export const saveOfficeConnection = staffMutation({
+  office: 'director',
   args: {
-    token: v.string(),
     tenantId: v.string(),
     clientId: v.string(),
     ownerType: v.union(v.literal('user'), v.literal('group')),
@@ -154,7 +189,6 @@ export const saveOfficeConnection = mutation({
     ownerLabel: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireOutranks(ctx, args.token, 'director')
     const values = {
       key: OFFICE_KEY,
       tenantId: args.tenantId.trim(),
@@ -181,10 +215,9 @@ export const saveOfficeConnection = mutation({
  * The forms the office connection can see. This is what a staff member picks
  * from, so nobody types an internal id.
  */
-export const availableForms = action({
-  args: { token: v.string() },
-  handler: async (ctx, { token }): Promise<AvailableFormsResult> => {
-    await ctx.runMutation(internal.auth.requireOffice, { token, layer: 'officer' })
+export const availableForms = staffAction({
+  args: {},
+  handler: async (ctx): Promise<AvailableFormsResult> => {
     const office: OfficeConnection | null = await ctx.runQuery(internal.forms.officeConnectionInternal, {})
     if (!office) {
       return { ok: false, message: 'Microsoft Forms is not connected for the office yet.', detail: '' }
@@ -197,7 +230,7 @@ export const availableForms = action({
       }
     }
     try {
-      const clientConfig = ownerClientConfig(office)
+      const clientConfig = ownerClientConfig({}, office)
       const accessToken = await getAccessToken(clientConfig)
       const forms = await listForms(clientConfig, accessToken)
       return { ok: true as const, ownerLabel: office.ownerLabel, forms }
@@ -215,16 +248,13 @@ export const sampleStudents = internalQuery({
   },
 })
 
-export const connectDemo = action({
-  args: { token: v.string(), templateKey: v.string(), count: v.optional(v.number()), seed: v.optional(v.number()) },
-  handler: async (ctx, { token, templateKey, count, seed }): Promise<Id<'dataSources'>> => {
+export const connectDemo = staffAction({
+  office: 'director',
+  args: { templateKey: v.string(), count: v.optional(v.number()), seed: v.optional(v.number()) },
+  handler: async (ctx, { templateKey, count, seed }): Promise<Id<'dataSources'>> => {
     const template = findTemplate(templateKey)
-    if (!template) throw new Error(`Unknown demo template: ${templateKey}`)
-    const total = count ?? 60
-    const baseSeed = seed ?? 20261008
-
-    const created: { id: Id<'dataSources'> } = await ctx.runMutation(api.dataSources.create, {
-      token,
+    if (!template) throw new ConvexError(`Unknown demo template: ${templateKey}`)
+    const created: { id: Id<'dataSources'> } = await ctx.runMutation(internal.dataSources.createForDemo, {
       name: template.name,
       provider: template.provider,
       description: template.description,
@@ -233,132 +263,24 @@ export const connectDemo = action({
       config: { formId: `${DEMO_PREFIX}${template.key}`, formTitle: template.formTitle, formUrl: template.formUrl },
       fieldMapping: template.fieldMapping,
     })
-    const sourceId = created.id
-
-    const students: DemoStudent[] = await ctx.runQuery(internal.forms.sampleStudents, { limit: 200 })
-    const responses = buildDemoResponses(template, students, total, baseSeed)
-    const runId = await ctx.runMutation(internal.ingest.startRun, { sourceId, trigger: 'connect' })
-    await ctx.scheduler.runAfter(RUN_TIMEOUT_MS, internal.ingest.timeoutRun, { runId, sourceId })
-    let fetched = 0
-    let inserted = 0
-    let skipped = 0
-    let signals = 0
-    let needsReview = 0
-    try {
-      for (let start = 0; start < responses.length; start += BATCH_SIZE) {
-        const stats = await ctx.runMutation(internal.ingest.ingestBatch, {
-          sourceId,
-          responses: responses.slice(start, start + BATCH_SIZE),
-        })
-        fetched += stats.fetched
-        inserted += stats.inserted
-        skipped += stats.skipped
-        signals += stats.signals
-        needsReview += stats.needsReview
-      }
-      await ctx.runMutation(internal.ingest.finishRun, {
-        runId,
-        sourceId,
-        status: 'complete',
-        fetched,
-        inserted,
-        skipped,
-        signals,
-        needsReview,
-      })
-    } catch (error) {
-      const message = syncErrorText(messageOf(error))
-      await ctx.runMutation(internal.ingest.finishRun, {
-        runId,
-        sourceId,
-        status: 'error',
-        fetched,
-        inserted,
-        skipped,
-        signals,
-        needsReview,
-        error: message,
-      })
-      throw new Error(message)
-    }
-    return sourceId
+    await runIngestion(ctx, created.id, 'connect', () => demoResponses(ctx, templateKey, count ?? 60, seed ?? 20261008))
+    return created.id
   },
 })
 
-export const sync = action({
-  args: { token: v.string(), sourceId: v.id('dataSources'), maxResponses: v.optional(v.number()) },
-  handler: async (ctx, { token, sourceId, maxResponses }) => {
-    await ctx.runMutation(internal.auth.requireOffice, { token, layer: 'director' })
-    const source = await ctx.runQuery(api.dataSources.detail, { sourceId })
-    if (!source) throw new Error('Data source not found')
-    const runId = await ctx.runMutation(internal.ingest.startRun, { sourceId, trigger: 'manual' })
-    await ctx.scheduler.runAfter(RUN_TIMEOUT_MS, internal.ingest.timeoutRun, { runId, sourceId })
-
-    try {
-      if (source.source.config.formId?.startsWith(DEMO_PREFIX)) {
-        const templateKey = source.source.config.formId.slice(DEMO_PREFIX.length)
-        const template = findTemplate(templateKey)
-        if (!template) throw new Error(`Unknown demo template: ${templateKey}`)
-        const students: DemoStudent[] = await ctx.runQuery(internal.forms.sampleStudents, { limit: 200 })
-        const responses = buildDemoResponses(template, students, maxResponses ?? 20, Date.now() >>> 0)
-        let fetched = 0
-        let inserted = 0
-        let skipped = 0
-        let signals = 0
-        let needsReview = 0
-        for (let start = 0; start < responses.length; start += BATCH_SIZE) {
-          const stats = await ctx.runMutation(internal.ingest.ingestBatch, { sourceId, responses: responses.slice(start, start + BATCH_SIZE) })
-          fetched += stats.fetched
-          inserted += stats.inserted
-          skipped += stats.skipped
-          signals += stats.signals
-          needsReview += stats.needsReview
-        }
-        await ctx.runMutation(internal.ingest.finishRun, { runId, sourceId, status: 'complete', fetched, inserted, skipped, signals, needsReview })
-        return { fetched, inserted, skipped, signals, needsReview, mode: 'demo' }
-      }
-
-      const office = await ctx.runQuery(internal.forms.officeConnectionInternal, {})
-      const clientConfig = resolveClientConfig(source.source.config, office)
-      const accessToken = await getAccessToken(clientConfig)
-      const form = await fetchForm(clientConfig, accessToken)
-      const responses = await listResponses(clientConfig, accessToken, form, {
-        pageSize: 100,
-        maxResponses: maxResponses ?? 1000,
-      })
-      let fetched = 0
-      let inserted = 0
-      let skipped = 0
-      let signals = 0
-      let needsReview = 0
-      for (let start = 0; start < responses.length; start += BATCH_SIZE) {
-        const stats = await ctx.runMutation(internal.ingest.ingestBatch, {
-          sourceId,
-          responses: responses.slice(start, start + BATCH_SIZE),
-        })
-        fetched += stats.fetched
-        inserted += stats.inserted
-        skipped += stats.skipped
-        signals += stats.signals
-        needsReview += stats.needsReview
-      }
-      await ctx.runMutation(internal.ingest.finishRun, { runId, sourceId, status: 'complete', fetched, inserted, skipped, signals, needsReview })
-      return { fetched, inserted, skipped, signals, needsReview, mode: 'live' }
-    } catch (error) {
-      const message = syncErrorText(messageOf(error))
-      await ctx.runMutation(internal.ingest.finishRun, {
-        runId,
-        sourceId,
-        status: 'error',
-        fetched: 0,
-        inserted: 0,
-        skipped: 0,
-        signals: 0,
-        needsReview: 0,
-        error: message,
-      })
-      throw new Error(message)
+export const sync = staffAction({
+  office: 'director',
+  args: { sourceId: v.id('dataSources'), maxResponses: v.optional(v.number()) },
+  handler: async (ctx, { sourceId, maxResponses }) => {
+    const source = await ctx.runQuery(internal.dataSources.forSync, { sourceId })
+    if (!source) throw new ConvexError('Data source not found.')
+    const formId = source.config.formId
+    if (formId?.startsWith(DEMO_PREFIX)) {
+      const templateKey = formId.slice(DEMO_PREFIX.length)
+      const tally = await runIngestion(ctx, sourceId, 'manual', () => demoResponses(ctx, templateKey, maxResponses ?? 20, Date.now() >>> 0))
+      return { ...tally, mode: 'demo' }
     }
+    const tally = await runIngestion(ctx, sourceId, 'manual', () => liveResponses(ctx, source.config, maxResponses ?? 1000))
+    return { ...tally, mode: 'live' }
   },
 })
-

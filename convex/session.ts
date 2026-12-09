@@ -1,16 +1,10 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import { internalMutation, mutation, query } from './_generated/server'
 import { STAFF_LAYER_RANK, staffLayer, supportUnit } from './constants'
-import type { StaffLayer } from './constants'
-import { audit, newExpiry, newToken, personaSignInEnabled } from './auth'
+import { actorFromToken, newExpiry, newToken, personaSignInEnabled } from './access'
+import { audit } from './audit'
 
 const ROSTER_LIMIT = 100
-
-export const personaSignIn = query({
-	args: {},
-	returns: v.object({ enabled: v.boolean() }),
-	handler: async () => ({ enabled: personaSignInEnabled() }),
-})
 
 export const roster = query({
 	args: {},
@@ -44,7 +38,7 @@ export const signIn = mutation({
 	handler: async (ctx, { staffId }) => {
 		if (!personaSignInEnabled()) return null
 		const staff = await ctx.db.get(staffId)
-		if (!staff?.active) throw new Error('That person is not available.')
+		if (!staff?.active) throw new ConvexError('That person is not available.')
 
 		const now = Date.now()
 		for (const stale of await ctx.db
@@ -129,14 +123,8 @@ export const whoami = query({
 	args: { token: v.string() },
 	returns: v.union(actorShape, v.null()),
 	handler: async (ctx, { token }) => {
-		if (!token) return null
-		const session = await ctx.db
-			.query('sessions')
-			.withIndex('by_token', (q) => q.eq('token', token))
-			.unique()
-		if (!session || session.expiresAt < Date.now()) return null
-		const staff = await ctx.db.get(session.staffId)
-		if (!staff?.active) return null
+		const staff = await actorFromToken(ctx, token)
+		if (!staff) return null
 		return {
 			_id: staff._id,
 			fullName: staff.fullName,
@@ -145,15 +133,5 @@ export const whoami = query({
 			unit: staff.unit ?? null,
 			email: staff.email,
 		}
-	},
-})
-
-export const layers = query({
-	args: {},
-	returns: v.object({ vc: v.number(), director: v.number(), officer: v.number() }),
-	handler: async (ctx) => {
-		const members = (await ctx.db.query('staff').take(ROSTER_LIMIT)).filter((member) => member.active)
-		const count = (layer: StaffLayer) => members.filter((member) => member.layer === layer).length
-		return { vc: count('vc'), director: count('director'), officer: count('officer') }
 	},
 })

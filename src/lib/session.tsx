@@ -1,7 +1,18 @@
 import type { api } from "@convex/_generated/api";
-import { useConvexMutation } from "@convex-dev/react-query";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import type { FunctionReturnType } from "convex/server";
+import type { Id } from "@convex/_generated/dataModel";
+import { useConvexAction, useConvexMutation } from "@convex-dev/react-query";
+import {
+	type UseSuspenseQueryOptions,
+	useMutation,
+	useSuspenseQuery,
+} from "@tanstack/react-query";
+import type {
+	FunctionArgs,
+	FunctionReference,
+	FunctionReturnType,
+	OptionalRestArgs,
+} from "convex/server";
+import { ConvexError } from "convex/values";
 import {
 	createContext,
 	useContext,
@@ -53,27 +64,13 @@ export function useSessionToken(): string | null | undefined {
 	return useSyncExternalStore(subscribe, readToken, () => undefined);
 }
 
-export async function signInAs(staffId: string) {
-	const response = await fetch(
-		`${import.meta.env.VITE_CONVEX_URL}/api/mutation`,
-		{
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				path: "session:signIn",
-				args: { staffId },
-				format: "json",
-			}),
-		},
-	);
-	const payload = (await response.json()) as {
-		status: string;
-		value?: string | null;
-		errorMessage?: string;
+export function useSignIn() {
+	const signIn = useConvexMutation(convexApi.session.signIn);
+	return async (staffId: Id<"staff">) => {
+		const token = await signIn({ staffId });
+		if (!token) throw new ConvexError("Sign in with a profile is turned off.");
+		writeToken(token);
 	};
-	if (payload.status !== "success" || !payload.value)
-		throw new Error(payload.errorMessage ?? "That person is not available.");
-	writeToken(payload.value);
 }
 
 export function signOutOfSession() {
@@ -146,6 +143,71 @@ export function useActor(): SessionValue {
 	const value = useContext(SessionContext);
 	if (!value) throw new Error("Sign in before you open the platform.");
 	return value;
+}
+
+type StaffFunction<Kind extends "query" | "mutation" | "action"> =
+	FunctionReference<Kind, "public", { token: string }>;
+
+type StaffArgs<F extends StaffFunction<"query" | "mutation" | "action">> = Omit<
+	FunctionArgs<F>,
+	"token"
+>;
+
+type StaffQueryOptions<Q extends StaffFunction<"query">> = Pick<
+	UseSuspenseQueryOptions<
+		FunctionReturnType<Q>,
+		Error,
+		FunctionReturnType<Q>,
+		["convexQuery", Q, FunctionArgs<Q>]
+	>,
+	"queryKey" | "queryFn" | "staleTime"
+>;
+
+function withToken<F extends StaffFunction<"query" | "mutation" | "action">>(
+	args: StaffArgs<F>,
+	token: string,
+) {
+	return { ...args, token } as FunctionArgs<F>;
+}
+
+function callArgs<F extends StaffFunction<"mutation" | "action">>(
+	args: StaffArgs<F>,
+	token: string,
+) {
+	return [withToken<F>(args, token)] as OptionalRestArgs<F>;
+}
+
+export function useStaffQueryOptions<Q extends StaffFunction<"query">>(
+	query: Q,
+	args: StaffArgs<Q>,
+): StaffQueryOptions<Q> {
+	const { token } = useActor();
+	const options = convexQuery as (
+		query: Q,
+		args: FunctionArgs<Q>,
+	) => StaffQueryOptions<Q>;
+	return options(query, withToken<Q>(args, token));
+}
+
+export function useStaffQuery<Q extends StaffFunction<"query">>(
+	query: Q,
+	args: StaffArgs<Q>,
+) {
+	return useSuspenseQuery(useStaffQueryOptions(query, args));
+}
+
+export function useStaffMutation<M extends StaffFunction<"mutation">>(
+	mutation: M,
+) {
+	const { token } = useActor();
+	const run = useConvexMutation(mutation);
+	return (args: StaffArgs<M>) => run(...callArgs<M>(args, token));
+}
+
+export function useStaffAction<A extends StaffFunction<"action">>(action: A) {
+	const { token } = useActor();
+	const run = useConvexAction(action);
+	return (args: StaffArgs<A>) => run(...callArgs<A>(args, token));
 }
 
 export function firstName(fullName: string) {

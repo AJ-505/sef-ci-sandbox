@@ -1,7 +1,25 @@
 import { v } from 'convex/values'
-import { mutation, query } from './_generated/server'
+import type { Id } from './_generated/dataModel'
+import type { MutationCtx } from './_generated/server'
+import { staffMutation, staffQuery } from './access'
 import { notificationKind } from './constants'
-import { requireActor } from './auth'
+import type { NotificationKind, StaffLayer } from './constants'
+
+type Message = { kind: NotificationKind; title: string; body: string; alertId?: Id<'alerts'> }
+
+export async function notify(ctx: MutationCtx, staffId: Id<'staff'>, message: Message) {
+	await ctx.db.insert('notifications', { staffId, createdAt: Date.now(), ...message })
+}
+
+export async function notifyOffice(ctx: MutationCtx, layer: StaffLayer, message: Message) {
+	const office = await ctx.db
+		.query('staff')
+		.withIndex('by_layer', (q) => q.eq('layer', layer))
+		.take(50)
+	for (const member of office) {
+		if (member.active) await notify(ctx, member._id, message)
+	}
+}
 
 const LIMIT = 80
 
@@ -20,11 +38,11 @@ const row = v.object({
  * it. Closing that loop is the difference between a suggestion box and a
  * record the office trusts.
  */
-export const list = query({
-  args: { token: v.string() },
+export const list = staffQuery({
+  args: {},
   returns: v.array(row),
-  handler: async (ctx, { token }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx) => {
+    const { actor } = ctx
     const items = await ctx.db
       .query('notifications')
       .withIndex('by_staff_and_created', (q) => q.eq('staffId', actor._id))
@@ -42,11 +60,11 @@ export const list = query({
   },
 })
 
-export const unreadCount = query({
-  args: { token: v.string() },
+export const unreadCount = staffQuery({
+  args: {},
   returns: v.number(),
-  handler: async (ctx, { token }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx) => {
+    const { actor } = ctx
     const items = await ctx.db
       .query('notifications')
       .withIndex('by_staff_and_created', (q) => q.eq('staffId', actor._id))
@@ -56,11 +74,11 @@ export const unreadCount = query({
   },
 })
 
-export const markRead = mutation({
-  args: { token: v.string(), ids: v.array(v.id('notifications')) },
+export const markRead = staffMutation({
+  args: { ids: v.array(v.id('notifications')) },
   returns: v.number(),
-  handler: async (ctx, { token, ids }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx, { ids }) => {
+    const { actor } = ctx
     let marked = 0
     for (const id of ids) {
       const item = await ctx.db.get(id)
@@ -72,11 +90,11 @@ export const markRead = mutation({
   },
 })
 
-export const markAllRead = mutation({
-  args: { token: v.string() },
+export const markAllRead = staffMutation({
+  args: {},
   returns: v.number(),
-  handler: async (ctx, { token }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx) => {
+    const { actor } = ctx
     const items = await ctx.db
       .query('notifications')
       .withIndex('by_staff_and_created', (q) => q.eq('staffId', actor._id))

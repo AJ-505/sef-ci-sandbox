@@ -1,11 +1,11 @@
-import { useConvexMutation } from "@convex-dev/react-query";
+import type { NotificationKind } from "@convex/constants";
 import {
 	Bell,
 	CheckCircle,
 	ClockCounterClockwise,
 	Tray,
 } from "@phosphor-icons/react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
 	Badge,
@@ -17,30 +17,26 @@ import {
 } from "@/design-system/ui";
 import { errorText } from "@/lib/errors";
 import { relativeTime } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { useStaffMutation, useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
-const KIND_WORDS: Record<string, string> = {
+const KIND_WORDS: Record<NotificationKind, string> = {
 	concern_received: "New concern",
 	concern_picked_up: "Picked up",
 	concern_resolved: "Closed",
 	concern_decided: "Decision",
 	concern_returned: "Sent up",
-	watch_list: "Watch list",
 	source_synced: "Source synced",
 };
 
 export function InboxPage() {
-	const { token } = useActor();
-	const { data: items } = useSuspenseQuery(
-		convexQuery(api.inbox.list, { token }),
-	);
+	const { data: items } = useStaffQuery(api.inbox.list, {});
 	const markAll = useMutation({
-		mutationFn: useConvexMutation(api.inbox.markAllRead),
+		mutationFn: useStaffMutation(api.inbox.markAllRead),
 	});
 	const markOne = useMutation({
-		mutationFn: useConvexMutation(api.inbox.markRead),
+		mutationFn: useStaffMutation(api.inbox.markRead),
 	});
 
 	const unread = items.filter((item) => item.readAt === null);
@@ -55,7 +51,7 @@ export function InboxPage() {
 						<Button
 							variant="outline"
 							disabled={markAll.isPending}
-							onClick={() => markAll.mutate({ token })}
+							onClick={() => markAll.mutate({})}
 						>
 							Mark all read ({unread.length})
 						</Button>
@@ -92,7 +88,7 @@ export function InboxPage() {
 									<div className="flex flex-wrap items-center justify-between gap-2">
 										<div className="flex items-center gap-2">
 											<Badge tone={item.readAt === null ? "accent" : "neutral"}>
-												{KIND_WORDS[item.kind] ?? item.kind}
+												{KIND_WORDS[item.kind]}
 											</Badge>
 											<span className="text-sm font-medium text-ink">
 												{item.title}
@@ -121,9 +117,7 @@ export function InboxPage() {
 												variant="ghost"
 												size="sm"
 												disabled={markOne.isPending}
-												onClick={() =>
-													markOne.mutate({ token, ids: [item._id] })
-												}
+												onClick={() => markOne.mutate({ ids: [item._id] })}
 											>
 												<CheckCircle size={13} /> Mark read
 											</Button>

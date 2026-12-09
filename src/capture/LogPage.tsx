@@ -1,13 +1,14 @@
 import type { Id } from "@convex/_generated/dataModel";
-import { useConvexMutation } from "@convex-dev/react-query";
+import { keepsNote, type LogCategory } from "@convex/constants";
 import {
 	ArrowRight,
 	CheckCircle,
 	MagnifyingGlass,
 	WarningCircle,
 } from "@phosphor-icons/react";
-import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
+import type { FunctionReturnType } from "convex/server";
 import { useMemo, useState } from "react";
 import {
 	Button,
@@ -19,20 +20,18 @@ import {
 } from "@/design-system/ui";
 import { errorText } from "@/lib/errors";
 import { formatDate, relativeTime } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import {
+	useActor,
+	useStaffMutation,
+	useStaffQuery,
+	useStaffQueryOptions,
+} from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const CONCERN_SEVERITIES = ["medium", "high", "critical"] as const;
 
-type Category = {
-	value: string;
-	label: string;
-	unit: string;
-	touchpoint: string;
-	domain: string;
-	sensitive: boolean;
-};
+type Category = FunctionReturnType<typeof api.capture.categories>[number];
 
 type Student = {
 	_id: string;
@@ -44,20 +43,16 @@ type Student = {
 };
 
 export function LogPage() {
-	const { actor, token } = useActor();
-	const { data: categories } = useSuspenseQuery(
-		convexQuery(api.capture.categories, {}),
-	);
-	const { data: mine } = useSuspenseQuery(
-		convexQuery(api.capture.mineToday, { token }),
-	);
+	const { actor } = useActor();
+	const { data: categories } = useStaffQuery(api.capture.categories, {});
+	const { data: mine } = useStaffQuery(api.capture.mineToday, {});
 
 	const search = useSearch({ from: "/log" });
 	const [mode, setMode] = useState<"log" | "concern">(search.mode ?? "log");
 	const [student, setStudent] = useState<Student | null>(null);
-	const [category, setCategory] = useState<string>(() => {
-		const asked = search.category;
-		if (asked && categories.some((item) => item.value === asked)) return asked;
+	const [category, setCategory] = useState<LogCategory>(() => {
+		const asked = categories.find((item) => item.value === search.category);
+		if (asked) return asked.value;
 		return pickDefaultCategory(categories, actor.unit);
 	});
 	const [note, setNote] = useState("");
@@ -65,10 +60,7 @@ export function LogPage() {
 		useState<(typeof CONCERN_SEVERITIES)[number]>("high");
 	const [done, setDone] = useState<string | null>(null);
 
-	const clinical =
-		category === "clinic_visit" ||
-		category === "counselling_session" ||
-		category === "chaplaincy_session";
+	const clinical = !keepsNote(category);
 
 	return (
 		<>
@@ -208,7 +200,6 @@ export function LogPage() {
 								/>
 							)}
 							<SaveButton
-								token={token}
 								mode={mode}
 								student={student}
 								category={category}
@@ -290,15 +281,12 @@ function StudentPicker({
 	value: Student | null;
 	onPick: (student: Student | null) => void;
 }) {
-	const { token } = useActor();
 	const [term, setTerm] = useState("");
 	const search = useQuery({
-		...convexQuery(api.capture.findStudent, { term }),
+		...useStaffQueryOptions(api.capture.findStudent, { term }),
 		enabled: term.trim().length >= 2,
 	});
-	const { data: recent } = useSuspenseQuery(
-		convexQuery(api.capture.recentStudent, { token }),
-	);
+	const { data: recent } = useStaffQuery(api.capture.recentStudent, {});
 
 	if (value) {
 		return (
@@ -404,7 +392,6 @@ function List({
 }
 
 function SaveButton({
-	token,
 	mode,
 	student,
 	category,
@@ -412,28 +399,28 @@ function SaveButton({
 	severity,
 	onDone,
 }: {
-	token: string;
 	mode: "log" | "concern";
 	student: Student | null;
-	category: string;
+	category: LogCategory;
 	note: string;
 	severity: (typeof CONCERN_SEVERITIES)[number];
 	onDone: (message: string) => void;
 }) {
 	const record = useMutation({
-		mutationFn: useConvexMutation(api.capture.record),
+		mutationFn: useStaffMutation(api.capture.record),
 	});
 	const raise = useMutation({
-		mutationFn: useConvexMutation(api.capture.raiseConcern),
+		mutationFn: useStaffMutation(api.capture.raiseConcern),
 	});
 	const busy = record.isPending || raise.isPending;
 	const error = record.error ?? raise.error;
 
 	const ready = useMemo(() => {
 		if (!student) return false;
-		if (mode === "concern") return note.trim().length > 0;
+		if (mode === "concern")
+			return !keepsNote(category) || note.trim().length > 0;
 		return true;
-	}, [student, mode, note]);
+	}, [student, mode, note, category]);
 
 	return (
 		<div className="flex flex-wrap items-center gap-3">
@@ -445,18 +432,16 @@ function SaveButton({
 					if (!student) return;
 					if (mode === "log") {
 						await record.mutateAsync({
-							token,
 							studentId: student._id as Id<"students">,
-							category: category as never,
+							category,
 							note,
 						});
 						onDone(`Recorded ${student.fullName}.`);
 						return;
 					}
 					const result = await raise.mutateAsync({
-						token,
 						studentId: student._id as Id<"students">,
-						category: category as never,
+						category,
 						severity,
 						note,
 					});

@@ -6,13 +6,6 @@ import type {
 	TouchpointKey,
 } from "@convex/constants";
 
-export const LEVEL_RANK: Record<Severity, number> = {
-	low: 0,
-	medium: 1,
-	high: 2,
-	critical: 3,
-};
-
 export const RISK_CHIP: Record<Severity, string> = {
 	low: "bg-risk-low-soft text-risk-low",
 	medium: "bg-risk-medium-soft text-risk-medium",
@@ -86,11 +79,3 @@ export const TOUCHPOINT_GROUP: Record<TouchpointKey, SignalDomain> = {
 	mentoring: "support",
 	feedback_surveys: "engagement",
 };
-
-export function isAtRisk(level: Severity): boolean {
-	return level === "high" || level === "critical";
-}
-
-export function compareLevel(a: Severity, b: Severity): number {
-	return LEVEL_RANK[b] - LEVEL_RANK[a];
-}

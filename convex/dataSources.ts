@@ -1,13 +1,15 @@
 import { v } from 'convex/values'
 import { ConvexError } from 'convex/values'
-import { mutation, query } from './_generated/server'
+import type { ObjectType } from 'convex/values'
+import { internalMutation, internalQuery } from './_generated/server'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { requireOutranks } from './auth'
+import { newToken, outranks, staffMutation, staffQuery } from './access'
+import type { Actor } from './access'
 import { classify, resolveIdentity } from './classification'
+import { isSerious } from './severity'
 import type { FieldMapping } from './classification'
-import { upsertIndicator } from './indicators'
-import { raiseIssue } from './issues'
+import { publishAnswer } from './findings'
 import { applySourceEvent } from './sourceState'
 import { canMoveResponse } from './states'
 import { mappedField, signalDomain, sourceProvider, touchpointKey } from './constants'
@@ -28,9 +30,37 @@ const sourceConfig = v.object({
 
 const fieldMappingValidator = v.array(v.object({ question: v.string(), field: mappedField }))
 
-function randomToken(prefix: string): string {
-  const random = () => Math.random().toString(36).slice(2, 10)
-  return `${prefix}_${random()}${random()}`
+const sourceFields = {
+  name: v.string(),
+  provider: sourceProvider,
+  description: v.string(),
+  touchpoint: touchpointKey,
+  defaultDomain: signalDomain,
+  config: sourceConfig,
+  fieldMapping: fieldMappingValidator,
+}
+
+type SourceFields = ObjectType<typeof sourceFields>
+
+function visibleSource(source: Doc<'dataSources'>, actor: Actor) {
+  if (outranks(actor, 'director')) return source
+  return { ...source, config: { ...source.config, webhookSecret: undefined } }
+}
+
+async function insertSource(ctx: MutationCtx, args: SourceFields) {
+  const config = { ...args.config }
+  if (args.provider === 'power_automate' && !config.webhookSecret) {
+    config.webhookSecret = `wh_${newToken()}`
+  }
+  const id = await ctx.db.insert('dataSources', {
+    ...args,
+    status: 'connected',
+    config,
+    responseCount: 0,
+    signalCount: 0,
+    createdAt: Date.now(),
+  })
+  return { id, webhookSecret: config.webhookSecret ?? null }
 }
 
 interface Aggregates {
@@ -59,24 +89,24 @@ async function aggregates(ctx: QueryCtx | MutationCtx, sourceId: Id<'dataSources
     severity[row.severity] += 1
     if (row.status === 'needs_review') needsReview += 1
     if (!row.matchedStudentId) unmatched += 1
-    if (row.severity === 'high' || row.severity === 'critical') negative += 1
+    if (isSerious(row.severity)) negative += 1
     if (row.submittedAt > lastResponseAt) lastResponseAt = row.submittedAt
   }
   return { responses: rows.length, domain, severity, needsReview, unmatched, negative, lastResponseAt }
 }
 
-export const list = query({
+export const list = staffQuery({
   args: {},
   handler: async (ctx) => {
     const sources = await ctx.db.query('dataSources').withIndex('by_created_at').order('desc').collect()
     const withCounts = await Promise.all(
-      sources.map(async (source) => ({ source, stats: await aggregates(ctx, source._id) })),
+      sources.map(async (source) => ({ source: visibleSource(source, ctx.actor), stats: await aggregates(ctx, source._id) })),
     )
     return withCounts
   },
 })
 
-export const summary = query({
+export const summary = staffQuery({
   args: {},
   handler: async (ctx) => {
     const sources = await ctx.db.query('dataSources').collect()
@@ -98,7 +128,7 @@ export const summary = query({
   },
 })
 
-export const detail = query({
+export const detail = staffQuery({
   args: { sourceId: v.id('dataSources') },
   handler: async (ctx, { sourceId }) => {
     const source = await ctx.db.get(sourceId)
@@ -121,7 +151,7 @@ export const detail = query({
       .take(8)
 
     return {
-      source,
+      source: visibleSource(source, ctx.actor),
       stats,
       runs,
       recent: recent.map((row) => ({
@@ -150,7 +180,7 @@ export const detail = query({
   },
 })
 
-export const responses = query({
+export const responses = staffQuery({
   args: { sourceId: v.id('dataSources'), status: v.optional(v.union(v.literal('classified'), v.literal('needs_review'), v.literal('ignored'))), limit: v.optional(v.number()) },
   handler: async (ctx, { sourceId, status, limit }) => {
     let rows = await ctx.db
@@ -163,7 +193,7 @@ export const responses = query({
   },
 })
 
-export const rules = query({
+export const rules = staffQuery({
   args: {},
   handler: async (ctx) => {
     const stored = await ctx.db.query('classificationRules').withIndex('by_priority').order('desc').collect()
@@ -171,7 +201,7 @@ export const rules = query({
   },
 })
 
-export const studentName = query({
+export const studentName = staffQuery({
   args: { studentId: v.id('students') },
   handler: async (ctx, { studentId }) => {
     const student = await ctx.db.get(studentId)
@@ -179,41 +209,23 @@ export const studentName = query({
   },
 })
 
-export const create = mutation({
-  args: {
-    token: v.string(),
-    name: v.string(),
-    provider: sourceProvider,
-    description: v.string(),
-    touchpoint: touchpointKey,
-    defaultDomain: signalDomain,
-    config: sourceConfig,
-    fieldMapping: fieldMappingValidator,
-  },
-  handler: async (ctx, args) => {
-    await requireOutranks(ctx, args.token, 'director')
-    const config = { ...args.config }
-    if (args.provider === 'power_automate' && !config.webhookSecret) {
-      config.webhookSecret = randomToken('wh')
-    }
-    const id = await ctx.db.insert('dataSources', {
-      name: args.name,
-      provider: args.provider,
-      description: args.description,
-      touchpoint: args.touchpoint,
-      defaultDomain: args.defaultDomain,
-      status: 'connected',
-      config,
-      fieldMapping: args.fieldMapping,
-      responseCount: 0,
-      signalCount: 0,
-      createdAt: Date.now(),
-    })
-    return { id, webhookSecret: config.webhookSecret ?? null }
-  },
+export const create = staffMutation({
+  office: 'director',
+  args: sourceFields,
+  handler: insertSource,
 })
 
-export const studentSearch = query({
+export const createForDemo = internalMutation({
+  args: sourceFields,
+  handler: insertSource,
+})
+
+export const forSync = internalQuery({
+  args: { sourceId: v.id('dataSources') },
+  handler: (ctx, { sourceId }) => ctx.db.get(sourceId),
+})
+
+export const studentSearch = staffQuery({
   args: { search: v.string() },
   handler: async (ctx, { search }) => {
     const needle = search.trim().toLowerCase()
@@ -239,9 +251,9 @@ export const studentSearch = query({
   },
 })
 
-export const update = mutation({
+export const update = staffMutation({
+  office: 'director',
   args: {
-    token: v.string(),
     sourceId: v.id('dataSources'),
     name: v.optional(v.string()),
     description: v.optional(v.string()),
@@ -250,10 +262,9 @@ export const update = mutation({
     config: v.optional(sourceConfig),
     fieldMapping: v.optional(fieldMappingValidator),
   },
-  handler: async (ctx, { token, sourceId, ...patch }) => {
-    await requireOutranks(ctx, token, 'director')
+  handler: async (ctx, { sourceId, ...patch }) => {
     const source = await ctx.db.get(sourceId)
-    if (!source) throw new Error('Data source not found')
+    if (!source) throw new ConvexError('Data source not found.')
     await ctx.db.patch(sourceId, patch)
   },
 })
@@ -263,11 +274,11 @@ export const update = mutation({
  * status of a source cannot be written from the edit screen, and a sync or
  * a webhook can never undo a pause.
  */
-export const pauseSource = mutation({
-  args: { token: v.string(), sourceId: v.id('dataSources') },
+export const pauseSource = staffMutation({
+  office: 'director',
+  args: { sourceId: v.id('dataSources') },
   returns: v.null(),
-  handler: async (ctx, { token, sourceId }) => {
-    await requireOutranks(ctx, token, 'director')
+  handler: async (ctx, { sourceId }) => {
     const source = await ctx.db.get(sourceId)
     if (!source) throw new ConvexError('Data source not found.')
     if (source.status === 'paused') return null
@@ -276,11 +287,11 @@ export const pauseSource = mutation({
   },
 })
 
-export const resumeSource = mutation({
-  args: { token: v.string(), sourceId: v.id('dataSources') },
+export const resumeSource = staffMutation({
+  office: 'director',
+  args: { sourceId: v.id('dataSources') },
   returns: v.null(),
-  handler: async (ctx, { token, sourceId }) => {
-    await requireOutranks(ctx, token, 'director')
+  handler: async (ctx, { sourceId }) => {
     const source = await ctx.db.get(sourceId)
     if (!source) throw new ConvexError('Data source not found.')
     if (source.status !== 'paused') throw new ConvexError('This source is not paused.')
@@ -289,10 +300,10 @@ export const resumeSource = mutation({
   },
 })
 
-export const remove = mutation({
-  args: { token: v.string(), sourceId: v.id('dataSources') },
-  handler: async (ctx, { token, sourceId }) => {
-    await requireOutranks(ctx, token, 'director')
+export const remove = staffMutation({
+  office: 'director',
+  args: { sourceId: v.id('dataSources') },
+  handler: async (ctx, { sourceId }) => {
     const responses = await ctx.db.query('sourceResponses').withIndex('by_source', (q) => q.eq('sourceId', sourceId)).collect()
     for (const row of responses) await ctx.db.delete(row._id)
     const runs = await ctx.db.query('ingestionRuns').withIndex('by_source', (q) => q.eq('sourceId', sourceId)).collect()
@@ -307,10 +318,10 @@ export const remove = mutation({
  * concern that automatic intake raises, so the Director's office hears about
  * it either way.
  */
-export const linkResponse = mutation({
-  args: { token: v.string(), responseId: v.id('sourceResponses'), studentId: v.id('students') },
-  handler: async (ctx, { token, responseId, studentId }) => {
-    const actor = await requireOutranks(ctx, token, 'director')
+export const linkResponse = staffMutation({
+  office: 'director',
+  args: { responseId: v.id('sourceResponses'), studentId: v.id('students') },
+  handler: async (ctx, { responseId, studentId }) => {
     const response = await ctx.db.get(responseId)
     if (!response) throw new ConvexError('Response not found.')
     if (response.linkedAt) throw new ConvexError('This response is already linked to a student.')
@@ -327,49 +338,19 @@ export const linkResponse = mutation({
       status: 'classified',
       studentNumber: student.studentNumber,
       linkedAt: Date.now(),
-      linkedByStaffId: actor._id,
+      linkedByStaffId: ctx.actor._id,
     })
-    await ctx.db.insert('signals', {
-      studentId,
-      source: source.touchpoint,
-      domain: response.domain,
-      title: response.title,
-      detail: response.detail,
-      value: response.value,
-      severity: response.severity,
-      occurredAt: response.submittedAt,
-      dataSourceId: source._id,
-    })
+    await publishAnswer(ctx, source, studentId, response)
     await ctx.db.patch(source._id, { signalCount: source.signalCount + 1 })
-
-    if (response.risk && response.severity !== 'low') {
-      const indicatorId = await upsertIndicator(
-        ctx,
-        studentId,
-        response.risk,
-        response.severity,
-        response.detail,
-        response.submittedAt,
-      )
-      await raiseIssue(ctx, {
-        studentId,
-        indicatorId,
-        type: response.risk,
-        severity: response.severity,
-        summary: response.detail,
-        at: response.submittedAt,
-        source: source.name,
-      })
-    }
 
     return { responseId, studentId }
   },
 })
 
-export const ignoreResponse = mutation({
-  args: { token: v.string(), responseId: v.id('sourceResponses') },
-  handler: async (ctx, { token, responseId }) => {
-    await requireOutranks(ctx, token, 'director')
+export const ignoreResponse = staffMutation({
+  office: 'director',
+  args: { responseId: v.id('sourceResponses') },
+  handler: async (ctx, { responseId }) => {
     const response = await ctx.db.get(responseId)
     if (!response) throw new ConvexError('Response not found.')
     if (response.linkedAt) throw new ConvexError('This response is linked to a student. It cannot be ignored.')
@@ -380,12 +361,12 @@ export const ignoreResponse = mutation({
   },
 })
 
-export const reprocess = mutation({
-  args: { token: v.string(), sourceId: v.id('dataSources') },
-  handler: async (ctx, { token, sourceId }) => {
-    await requireOutranks(ctx, token, 'director')
+export const reprocess = staffMutation({
+  office: 'director',
+  args: { sourceId: v.id('dataSources') },
+  handler: async (ctx, { sourceId }) => {
     const source = await ctx.db.get(sourceId)
-    if (!source) throw new Error('Data source not found')
+    if (!source) throw new ConvexError('Data source not found.')
     const rows = await ctx.db.query('sourceResponses').withIndex('by_source', (q) => q.eq('sourceId', sourceId)).collect()
     const mapping = source.fieldMapping as FieldMapping[]
     let updated = 0

@@ -1,7 +1,6 @@
 import type { TouchpointKey } from "@convex/constants";
 import { TOUCHPOINT_LABELS } from "@convex/constants";
 import { ArrowRight, NotePencil } from "@phosphor-icons/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
 	Button,
@@ -11,8 +10,8 @@ import {
 	PanelHeader,
 } from "@/design-system/ui";
 import { formatNumber, relativeTime } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { useStaffQuery } from "@/lib/session";
 
 /**
  * Every hub answers the same question: how many students have we actually
@@ -30,10 +29,7 @@ export function HubCoverage({
 	description: string;
 	recordCategory: string;
 }) {
-	const { token } = useActor();
-	const { data } = useSuspenseQuery(
-		convexQuery(api.analytics.touchpointCoverage, { token, sources }),
-	);
+	const { data } = useStaffQuery(api.analytics.touchpointCoverage, { sources });
 
 	const totalContacts = data.reduce((sum, row) => sum + row.contacts, 0);
 

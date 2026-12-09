@@ -1,11 +1,11 @@
+import type { Id } from "@convex/_generated/dataModel";
 import type { MentorStatus } from "@convex/constants";
 import {
 	HUB_DESCRIPTIONS,
 	MENTOR_STATUS_LABELS,
 	MENTORSHIP_REQUEST_STATUS_LABELS,
 } from "@convex/constants";
-import { useConvexMutation } from "@convex-dev/react-query";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
 import {
@@ -20,8 +20,8 @@ import {
 } from "@/design-system/ui";
 import { HubCoverage } from "@/hubs/HubCoverage";
 import { formatNumber, formatPercent, relativeTime } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { useStaffMutation, useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const MENTOR_TONE: Record<MentorStatus, "accent" | "neutral" | "outline"> = {
@@ -31,35 +31,31 @@ const MENTOR_TONE: Record<MentorStatus, "accent" | "neutral" | "outline"> = {
 };
 
 export function MentorshipHubPage() {
-	const { token } = useActor();
-	const { data: summary } = useSuspenseQuery(
-		convexQuery(api.mentorship.hubSummary, {}),
-	);
-	const { data: requestRows } = useSuspenseQuery(
-		convexQuery(api.mentorship.requests, {}),
-	);
-	const { data: mentors } = useSuspenseQuery(
-		convexQuery(api.mentorship.mentorDirectory, {}),
-	);
-	const { data: assignmentRows } = useSuspenseQuery(
-		convexQuery(api.mentorship.assignments, {}),
+	const { data: summary } = useStaffQuery(api.mentorship.hubSummary, {});
+	const { data: requestRows } = useStaffQuery(api.mentorship.requests, {});
+	const { data: mentors } = useStaffQuery(api.mentorship.mentorDirectory, {});
+	const { data: assignmentRows } = useStaffQuery(
+		api.mentorship.assignments,
+		{},
 	);
 
 	const assignMentor = useMutation({
-		mutationFn: useConvexMutation(api.mentorship.assignMentor),
+		mutationFn: useStaffMutation(api.mentorship.assignMentor),
 	});
 	const setAssignmentStatus = useMutation({
-		mutationFn: useConvexMutation(api.mentorship.setAssignmentStatus),
+		mutationFn: useStaffMutation(api.mentorship.setAssignmentStatus),
 	});
 	const logSession = useMutation({
-		mutationFn: useConvexMutation(api.mentorship.logSession),
+		mutationFn: useStaffMutation(api.mentorship.logSession),
 	});
 	const declineRequest = useMutation({
-		mutationFn: useConvexMutation(api.mentorship.declineRequest),
+		mutationFn: useStaffMutation(api.mentorship.declineRequest),
 	});
 
 	const [openRequestId, setOpenRequestId] = useState<string | null>(null);
-	const [selectedMentorId, setSelectedMentorId] = useState("");
+	const [selectedMentorId, setSelectedMentorId] = useState<Id<"mentors"> | "">(
+		"",
+	);
 
 	const availableMentors = mentors.filter(
 		(mentor) => mentor.status === "available" && mentor.remainingCapacity > 0,
@@ -182,11 +178,11 @@ export function MentorshipHubPage() {
 															!selectedMentorId || assignMentor.isPending
 														}
 														onClick={() =>
+															selectedMentorId &&
 															assignMentor.mutate(
 																{
-																	token,
 																	requestId: request._id,
-																	mentorId: selectedMentorId as never,
+																	mentorId: selectedMentorId,
 																},
 																{
 																	onSuccess: () => setOpenRequestId(null),
@@ -203,7 +199,6 @@ export function MentorshipHubPage() {
 														onClick={() =>
 															declineRequest.mutate(
 																{
-																	token,
 																	requestId: request._id,
 																	reason: "No mentor is free this term.",
 																},
@@ -341,7 +336,6 @@ export function MentorshipHubPage() {
 													disabled={logSession.isPending}
 													onClick={() =>
 														logSession.mutate({
-															token,
 															assignmentId: assignment._id,
 														})
 													}
@@ -352,7 +346,6 @@ export function MentorshipHubPage() {
 													disabled={setAssignmentStatus.isPending}
 													onClick={() =>
 														setAssignmentStatus.mutate({
-															token,
 															assignmentId: assignment._id,
 															status: "completed",
 														})

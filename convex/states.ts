@@ -170,6 +170,15 @@ export function mayHandle(actor: IssueActor, issue: IssueState): boolean {
 	return STAFF_LAYER_RANK[actor.layer] >= STAFF_LAYER_RANK[issue.layer]
 }
 
+export function onMyDesk(actor: IssueActor, issue: IssueState): boolean {
+	if (actor.layer === 'officer') return issue.assignedStaffId === actor._id
+	return issue.layer === actor.layer
+}
+
+export function mayAssignTo(actor: IssueActor, target: { layer: StaffLayer }): boolean {
+	return actor.layer !== 'officer' && STAFF_LAYER_RANK[target.layer] <= STAFF_LAYER_RANK[actor.layer]
+}
+
 /**
  * The reason a step is not allowed, or null when it is. The server refuses
  * the move with this message and the screen hides the button, both from

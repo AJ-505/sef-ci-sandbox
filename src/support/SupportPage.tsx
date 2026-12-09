@@ -1,5 +1,10 @@
-import { ACTION_STATUS_LABELS, UNIT_LABELS } from "@convex/constants";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import type { SupportUnit } from "@convex/constants";
+import {
+	ACTION_STATUS_LABELS,
+	SUPPORT_UNITS,
+	UNIT_LABELS,
+} from "@convex/constants";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -12,26 +17,22 @@ import {
 	Skeleton,
 } from "@/design-system/ui";
 import { formatDate } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
+import { api } from "@/lib/queries";
 import { UNIT_COLOR_VAR } from "@/lib/risk";
-import { useActor } from "@/lib/session";
+import { useStaffQuery, useStaffQueryOptions } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const ANY = "all";
 
 export function SupportPage() {
-	const { token } = useActor();
-	const { data: pipeline } = useSuspenseQuery(
-		convexQuery(api.analytics.supportPipeline, { token }),
-	);
-	const [unit, setUnit] = useState(ANY);
+	const { data: pipeline } = useStaffQuery(api.analytics.supportPipeline, {});
+	const [unit, setUnit] = useState<SupportUnit | typeof ANY>(ANY);
 	const [status, setStatus] = useState(ANY);
 
 	const { data: actions, isPending } = useQuery(
-		convexQuery(api.analytics.supportActionFeed, {
-			token,
+		useStaffQueryOptions(api.analytics.supportActionFeed, {
 			limit: 80,
-			unit: unit === ANY ? undefined : (unit as never),
+			unit: unit === ANY ? undefined : unit,
 			status: status === ANY ? undefined : status,
 		}),
 	);
@@ -125,9 +126,9 @@ export function SupportPage() {
 						onChange={setUnit}
 						options={[
 							{ value: ANY, label: "All units" },
-							...Object.entries(UNIT_LABELS).map(([value, label]) => ({
+							...SUPPORT_UNITS.map((value) => ({
 								value,
-								label,
+								label: UNIT_LABELS[value],
 							})),
 						]}
 						className="h-9"

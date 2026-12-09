@@ -8,8 +8,10 @@ import {
 	electionPhase,
 	issueStepRefusal,
 	issueStepsFor,
+	mayAssignTo,
 	mayHandle,
 	mentorStatusOf,
+	onMyDesk,
 	sourceEventAllowed,
 } from "./states";
 
@@ -94,6 +96,25 @@ describe("the issue machine", () => {
 		expect(mayHandle({ _id: "s2", layer: "officer" }, { status: "open", layer: "officer", assignedStaffId: "s1" })).toBe(false);
 		expect(mayHandle({ _id: "s1", layer: "director" }, { status: "open", layer: "officer" })).toBe(true);
 		expect(mayHandle({ _id: "s1", layer: "director" }, { status: "open", layer: "vc" })).toBe(false);
+	});
+
+	it("puts an issue on one desk only", () => {
+		const issue = { status: "open" as const, layer: "director" as const, assignedStaffId: "s1" };
+		expect(onMyDesk({ _id: "s1", layer: "officer" }, issue)).toBe(true);
+		expect(onMyDesk({ _id: "s2", layer: "officer" }, issue)).toBe(false);
+		expect(onMyDesk({ _id: "d1", layer: "director" }, issue)).toBe(true);
+		expect(onMyDesk({ _id: "v1", layer: "vc" }, issue)).toBe(false);
+	});
+
+	it("lets an office hand work only to itself or the offices below it", () => {
+		const officer = { _id: "s1", layer: "officer" as const };
+		const director = { _id: "d1", layer: "director" as const };
+		const vc = { _id: "v1", layer: "vc" as const };
+		expect(mayAssignTo(officer, { layer: "officer" })).toBe(false);
+		expect(mayAssignTo(director, { layer: "officer" })).toBe(true);
+		expect(mayAssignTo(director, { layer: "director" })).toBe(true);
+		expect(mayAssignTo(director, { layer: "vc" })).toBe(false);
+		expect(mayAssignTo(vc, { layer: "vc" })).toBe(true);
 	});
 
 	it("does not offer an officer the step of handing work to somebody else", () => {

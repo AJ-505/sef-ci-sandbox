@@ -21,12 +21,11 @@ import {
 	Waves,
 	X,
 } from "@phosphor-icons/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Avatar, Button, cx } from "@/design-system/ui";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { useActor, useStaffQuery } from "@/lib/session";
 import { useTheme } from "@/lib/theme";
 
 const MAIN_NAV = [
@@ -167,16 +166,8 @@ function SidebarNav({
 	isActive: (to: string) => boolean;
 	onNavigate?: () => void;
 }) {
-	const { actor, token } = useActor();
-	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
-	const { data: unread } = useSuspenseQuery(
-		convexQuery(api.inbox.unreadCount, { token }),
-	);
-	const mine = open.filter((issue) =>
-		actor.layer === "officer"
-			? issue.staffId === actor._id
-			: issue.layer === actor.layer,
-	).length;
+	const { data: mine } = useStaffQuery(api.issues.onMyDeskCount, {});
+	const { data: unread } = useStaffQuery(api.inbox.unreadCount, {});
 
 	const counts: Record<string, number | undefined> = {
 		"/issues": mine,

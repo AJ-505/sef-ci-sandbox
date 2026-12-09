@@ -1,8 +1,9 @@
 import { v } from 'convex/values'
+import { staffQuery } from './access'
 import type { Severity } from './constants'
 import { DOMAIN_LABELS, UNIT_LABELS } from './constants'
-import { query } from './_generated/server'
 import { allOpen } from './issues'
+import { isSerious } from './severity'
 
 const PERIOD_LIMIT = 2000
 const COVERAGE_SIGNAL_LIMIT = 12000
@@ -17,7 +18,7 @@ function top(counts: Map<string, number>) {
     .map(([name, count]) => ({ name, count }))
 }
 
-export const periodSummary = query({
+export const periodSummary = staffQuery({
   args: { from: v.number(), to: v.number() },
   returns: v.object({
     raised: v.number(),
@@ -86,7 +87,7 @@ const coverageRow = v.object({
  * responsible for, how many did we actually see this period? A school with
  * a low number is not calm, it is unwatched.
  */
-export const coverage = query({
+export const coverage = staffQuery({
   args: { from: v.number(), to: v.number() },
   returns: v.object({
     rows: v.array(coverageRow),
@@ -112,7 +113,7 @@ export const coverage = query({
 
     const reached = new Set(signals.map((signal) => signal.studentId))
     const highRisk = new Set(
-      indicators.filter((item) => item.level === 'high' || item.level === 'critical').map((item) => item.studentId),
+      indicators.filter((item) => isSerious(item.level)).map((item) => item.studentId),
     )
     const openFor = new Set(alerts.filter((alert) => alert.status !== 'resolved').map((alert) => alert.studentId))
 

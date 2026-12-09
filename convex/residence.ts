@@ -1,15 +1,15 @@
 import { v } from "convex/values";
+import { requireUnitOrOffice, staffMutation, staffQuery } from "./access";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
-import { audit, requireActor, requireUnitOrOffice } from "./auth";
+import { audit } from "./audit";
 import { housingIssueStatus, housingIssueType, severity } from "./constants";
 import { canMoveHousingIssue } from "./states";
 
 const RESIDENT_LIMIT = 200;
 const ISSUE_LIMIT = 200;
 
-export const hubSummary = query({
+export const hubSummary = staffQuery({
 	args: {},
 	handler: async (ctx) => {
 		const hostels = await ctx.db.query("hostels").collect();
@@ -39,7 +39,7 @@ export const hubSummary = query({
 	},
 });
 
-export const hostels = query({
+export const hostels = staffQuery({
 	args: {},
 	handler: async (ctx) => {
 		const hostels = await ctx.db.query("hostels").collect();
@@ -85,7 +85,7 @@ export const hostels = query({
 	},
 });
 
-export const residents = query({
+export const residents = staffQuery({
 	args: {},
 	handler: async (ctx) => {
 		const assignments = await ctx.db
@@ -135,7 +135,7 @@ export const residents = query({
 	},
 });
 
-export const issues = query({
+export const issues = staffQuery({
 	args: {
 		status: v.optional(housingIssueStatus),
 		type: v.optional(housingIssueType),
@@ -198,20 +198,15 @@ export const issues = query({
  * allowed, a closing note is required, and every move is written to the
  * audit log so the record of a hall is complete.
  */
-export const setIssueStatus = mutation({
+export const setIssueStatus = staffMutation({
 	args: {
-		token: v.string(),
 		issueId: v.id("housingIssues"),
 		status: housingIssueStatus,
 		note: v.optional(v.string()),
 	},
-	handler: async (ctx, { token, issueId, status, note }) => {
-		const actor = await requireUnitOrOffice(
-			ctx,
-			token,
-			"residence_life",
-			"change a housing issue",
-		);
+	handler: async (ctx, { issueId, status, note }) => {
+		const { actor } = ctx;
+		requireUnitOrOffice(actor, "residence_life", "change a housing issue");
 		const issue = await ctx.db.get(issueId);
 		if (!issue) throw new ConvexError("Housing issue not found.");
 		if (!canMoveHousingIssue(issue.status, status)) {
@@ -238,9 +233,8 @@ export const setIssueStatus = mutation({
 	},
 });
 
-export const createIssue = mutation({
+export const createIssue = staffMutation({
 	args: {
-		token: v.string(),
 		studentId: v.id("students"),
 		hostelId: v.id("hostels"),
 		type: housingIssueType,
@@ -249,7 +243,7 @@ export const createIssue = mutation({
 		detail: v.string(),
 	},
 	handler: async (ctx, args) => {
-		const actor = await requireActor(ctx, args.token)
+		const { actor } = ctx
 		const id = await ctx.db.insert("housingIssues", {
 			studentId: args.studentId,
 			hostelId: args.hostelId,

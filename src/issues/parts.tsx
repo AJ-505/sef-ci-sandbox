@@ -1,7 +1,7 @@
 import type { api } from "@convex/_generated/api";
-import type { Severity, StaffLayer } from "@convex/constants";
+import type { StaffLayer } from "@convex/constants";
 import { UNIT_LABELS } from "@convex/constants";
-import { mayHandle as mayHandleIssue } from "@convex/states";
+import { mayAssignTo, mayHandle, onMyDesk } from "@convex/states";
 import { Link } from "@tanstack/react-router";
 import type { FunctionReturnType } from "convex/server";
 import { Avatar, cx, RiskBadge } from "@/design-system/ui";
@@ -17,37 +17,26 @@ export const DESK_LABELS: Record<StaffLayer, string> = {
 	officer: "Officers",
 };
 
-export const SEVERITY_WORDS: Record<Severity, string> = {
-	critical: "Critical",
-	high: "High",
-	medium: "Medium",
-	low: "Low",
-};
-
-const LAYER_RANK: Record<StaffLayer, number> = {
-	officer: 0,
-	director: 1,
-	vc: 2,
-};
-
 export type Viewer = { _id: string; layer: StaffLayer };
 
+function stateOf(issue: Issue) {
+	return {
+		status: issue.status,
+		layer: issue.layer,
+		assignedStaffId: issue.staffId,
+	};
+}
+
 export function canHandle(actor: Viewer, issue: Issue) {
-	return mayHandleIssue(
-		{ _id: actor._id, layer: actor.layer },
-		{
-			status: issue.status,
-			layer: issue.layer,
-			assignedStaffId: issue.staffId,
-		},
-	);
+	return mayHandle(actor, stateOf(issue));
+}
+
+export function isOnMyDesk(actor: Viewer, issue: Issue) {
+	return onMyDesk(actor, stateOf(issue));
 }
 
 export function canAssignTo(actor: Viewer, member: Staff) {
-	return (
-		actor.layer !== "officer" &&
-		LAYER_RANK[member.layer] <= LAYER_RANK[actor.layer]
-	);
+	return mayAssignTo(actor, member);
 }
 
 export function isLate(issue: Issue, now: number) {

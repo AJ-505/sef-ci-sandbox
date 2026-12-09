@@ -1,7 +1,7 @@
 import { ConvexError, v } from 'convex/values'
-import { mutation, query } from './_generated/server'
-import type { Doc, Id } from './_generated/dataModel'
-import type { MutationCtx, QueryCtx } from './_generated/server'
+import { staffMutation, staffQuery } from './access'
+import type { Id } from './_generated/dataModel'
+import type { MutationCtx } from './_generated/server'
 import {
   LOG_CATEGORY_DOMAIN,
   LOG_CATEGORY_LABELS,
@@ -12,19 +12,20 @@ import {
   signalDomain,
   supportUnit,
   touchpointKey,
+  UNIT_LABELS,
 } from './constants'
 import { LOG_CATEGORIES, RESTRICTED_CATEGORIES } from './constants'
 import type { LogCategory, Severity } from './constants'
-import { mayReadRestricted, mayReveal, keepNote, notifyOffice, redactDetail, requireActor, visibilityFor, audit } from './auth'
-import { upsertIndicator } from './indicators'
-import { raiseIssue } from './issues'
+import { audit } from './audit'
+import { notifyOffice } from './inbox'
+import { concernSummary, mayReveal, storedNote } from './privacy'
+import { recordFinding } from './findings'
 
 const DAY = 86_400_000
 const SEARCH_LIMIT = 12
-const FEED_LIMIT = 60
 const DAILY_LIMIT = 200
 
-export const categories = query({
+export const categories = staffQuery({
   args: {},
   returns: v.array(
     v.object({
@@ -56,7 +57,7 @@ const studentRow = v.object({
   yearOfStudy: v.number(),
 })
 
-export const findStudent = query({
+export const findStudent = staffQuery({
   args: { term: v.string() },
   returns: v.array(studentRow),
   handler: async (ctx, { term }) => {
@@ -84,8 +85,8 @@ export const findStudent = query({
   },
 })
 
-export const recentStudent = query({
-  args: { token: v.string() },
+export const recentStudent = staffQuery({
+  args: {},
   returns: v.array(
     v.object({
       studentId: v.id('students'),
@@ -95,8 +96,8 @@ export const recentStudent = query({
       at: v.number(),
     }),
   ),
-  handler: async (ctx, { token }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx) => {
+    const { actor } = ctx
     const logs = await ctx.db
       .query('logs')
       .withIndex('by_recorded_by_occurred', (q) => q.eq('recordedBy', actor._id))
@@ -134,8 +135,7 @@ async function writeSignal(
     batchId?: string
   },
 ) {
-  const stored = keepNote(input.category, input.note)
-  const visibility = visibilityFor(input.category)
+  const { note: stored, visibility } = storedNote(input.category, input.note)
   const logId = await ctx.db.insert('logs', {
     studentId: input.studentId,
     category: input.category,
@@ -162,19 +162,18 @@ async function writeSignal(
   return { signalId, logId, stored }
 }
 
-export const record = mutation({
+export const record = staffMutation({
   args: {
-    token: v.string(),
     studentId: v.id('students'),
     category: logCategory,
     note: v.optional(v.string()),
     occurredAt: v.optional(v.number()),
   },
   returns: v.object({ logId: v.id('logs'), stored: v.boolean() }),
-  handler: async (ctx, { token, studentId, category, note, occurredAt }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx, { studentId, category, note, occurredAt }) => {
+    const { actor } = ctx
     const student = await ctx.db.get(studentId)
-    if (!student) throw new Error('That student is not on the register.')
+    if (!student) throw new ConvexError('That student is not on the register.')
 
     const result = await writeSignal(ctx, {
       studentId,
@@ -188,17 +187,16 @@ export const record = mutation({
   },
 })
 
-export const recordMany = mutation({
+export const recordMany = staffMutation({
   args: {
-    token: v.string(),
     studentIds: v.array(v.id('students')),
     category: logCategory,
     note: v.optional(v.string()),
     occurredAt: v.optional(v.number()),
   },
   returns: v.object({ recorded: v.number(), skipped: v.number() }),
-  handler: async (ctx, { token, studentIds, category, note, occurredAt }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx, { studentIds, category, note, occurredAt }) => {
+    const { actor } = ctx
     const at = occurredAt ?? Date.now()
     const batchId = `${actor._id}-${at}-${category}`
     let recorded = 0
@@ -216,43 +214,40 @@ export const recordMany = mutation({
   },
 })
 
-export const raiseConcern = mutation({
+export const raiseConcern = staffMutation({
   args: {
-    token: v.string(),
     studentId: v.id('students'),
     category: logCategory,
     severity,
     note: v.string(),
   },
   returns: v.object({ alertId: v.union(v.id('alerts'), v.null()), opened: v.boolean() }),
-  handler: async (ctx, { token, studentId, category, severity: level, note }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx, { studentId, category, severity: level, note }) => {
+    const { actor } = ctx
     const student = await ctx.db.get(studentId)
-    if (!student) throw new Error('That student is not on the register.')
-    const trimmed = note.trim()
-    if (!trimmed) throw new Error('Say what you noticed before you raise it.')
+    if (!student) throw new ConvexError('That student is not on the register.')
+    const summary = concernSummary(category, note)
+    if (!summary) throw new ConvexError('Say what you noticed before you raise it.')
 
     const at = Date.now()
     const written = await writeSignal(ctx, {
       studentId,
       category,
-      note: trimmed,
+      note,
       occurredAt: at,
       recordedBy: actor._id,
       severity: level,
     })
 
     const unit = LOG_CATEGORY_UNIT[category]
-    const indicatorId = await upsertIndicator(ctx, studentId, riskFor(category), level, trimmed, at)
-    const concern = await raiseIssue(ctx, {
+    const concern = await recordFinding(ctx, {
       studentId,
-      indicatorId,
       type: riskFor(category),
       severity: level,
-      summary: trimmed,
+      summary,
       at,
       raisedByStaffId: actor._id,
-      raisedByNote: trimmed,
+      raisedByNote: summary,
       source: category,
     })
     await ctx.db.patch(written.logId, {
@@ -265,14 +260,14 @@ export const raiseConcern = mutation({
       subject: 'student',
       subjectId: studentId,
       studentId,
-      detail: `Raised a ${level} concern about ${student.fullName} for ${unit}.`,
+      detail: `Raised a ${level} concern about ${student.fullName} for ${UNIT_LABELS[unit]}.`,
     })
     if (concern.opened && concern.alertId) {
       await notifyOffice(ctx, 'director', {
         kind: 'concern_received',
         alertId: concern.alertId,
         title: `${actor.fullName} raised a ${level} concern about ${student.fullName}`,
-        body: trimmed,
+        body: summary,
       })
     }
     return { alertId: concern.alertId, opened: concern.opened }
@@ -302,52 +297,15 @@ function riskFor(category: LogCategory) {
   return RISK_BY_CATEGORY[category] ?? 'engagement'
 }
 
-const logRow = v.object({
-  _id: v.id('logs'),
-  studentId: v.id('students'),
-  studentName: v.string(),
-  category: logCategory,
-  note: v.string(),
-  occurredAt: v.number(),
-  recordedBy: v.union(v.id('staff'), v.null()),
-  recorderName: v.union(v.string(), v.null()),
-  unit: supportUnit,
-  restricted: v.boolean(),
-  revealable: v.boolean(),
-  raisedConcern: v.boolean(),
-})
-
-async function describeLogs(ctx: QueryCtx, logs: Doc<'logs'>[]): Promise<Array<Record<string, unknown>>> {
-  const students = await Promise.all(logs.map((log) => ctx.db.get(log.studentId)))
-  const staff = await Promise.all(logs.map((log) => (log.recordedBy ? ctx.db.get(log.recordedBy) : null)))
-  return logs.map((log, index) => {
-    const kept = redactDetail(log.note, log.visibility)
-    return {
-      _id: log._id,
-      studentId: log.studentId,
-      studentName: students[index]?.fullName ?? 'Unknown student',
-      category: log.category,
-      note: kept.detail,
-      occurredAt: log.occurredAt,
-      recordedBy: log.recordedBy ?? null,
-      recorderName: staff[index]?.fullName ?? null,
-      unit: log.unit,
-      restricted: log.visibility === 'restricted',
-      revealable: kept.redacted,
-      raisedConcern: log.raisedConcern ?? false,
-    }
-  })
-}
-
 /**
  * A restricted note comes back only when the reader asks for it and says why.
  * The ask is the record: who read it, which row, and the reason given.
  */
-export const revealNote = mutation({
-  args: { token: v.string(), logId: v.id('logs'), reason: v.string() },
+export const revealNote = staffMutation({
+  args: { logId: v.id('logs'), reason: v.string() },
   returns: v.object({ note: v.string() }),
-  handler: async (ctx, { token, logId, reason }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx, { logId, reason }) => {
+    const { actor } = ctx
     const log = await ctx.db.get(logId)
     if (!log) throw new ConvexError('That record is gone.')
     if (!mayReveal(actor, log.unit)) throw new ConvexError("Your office does not read this record.")
@@ -360,35 +318,17 @@ export const revealNote = mutation({
       subject: 'log',
       subjectId: logId,
       studentId: log.studentId,
-      detail: `${actor.fullName} read a restricted ${log.category} note about ${student?.fullName ?? 'a student'}. Reason: ${why}`,
+      detail: `${actor.fullName} read a restricted record about ${student?.fullName ?? 'a student'}: ${LOG_CATEGORY_LABELS[log.category]}. Reason: ${why}`,
     })
     return { note: log.note }
   },
 })
 
-export const feed = query({
-  args: { token: v.string(), unit: v.optional(supportUnit) },
-  returns: v.array(logRow),
-  handler: async (ctx, { token, unit }) => {
-    const actor = await requireActor(ctx, token)
-    const scope = unit ?? actor.unit ?? null
-    const logs = scope
-      ? await ctx.db
-          .query('logs')
-          .withIndex('by_unit_occurred', (q) => q.eq('unit', scope))
-          .order('desc')
-          .take(FEED_LIMIT)
-      : await ctx.db.query('logs').withIndex('by_recorded_at').order('desc').take(FEED_LIMIT)
-    const visible = logs.filter((log) => mayReadRestricted(actor, log.unit) || log.visibility === 'team')
-    return (await describeLogs(ctx, visible)) as never
-  },
-})
-
-export const mineToday = query({
-  args: { token: v.string() },
+export const mineToday = staffQuery({
+  args: {},
   returns: v.object({ today: v.number(), week: v.number(), students: v.number(), lastAt: v.union(v.number(), v.null()) }),
-  handler: async (ctx, { token }) => {
-    const actor = await requireActor(ctx, token)
+  handler: async (ctx) => {
+    const { actor } = ctx
     const since = Date.now() - 7 * DAY
     const logs = await ctx.db
       .query('logs')
@@ -401,21 +341,6 @@ export const mineToday = query({
       students: new Set(logs.map((log) => log.studentId)).size,
       lastAt: logs.length ? Math.max(...logs.map((log) => log.occurredAt)) : null,
     }
-  },
-})
-
-export const forStudent = query({
-  args: { token: v.string(), studentId: v.id('students') },
-  returns: v.array(logRow),
-  handler: async (ctx, { token, studentId }) => {
-    const actor = await requireActor(ctx, token)
-    const logs = await ctx.db
-      .query('logs')
-      .withIndex('by_student_occurred', (q) => q.eq('studentId', studentId))
-      .order('desc')
-      .take(FEED_LIMIT)
-    const visible = logs.filter((log) => mayReadRestricted(actor, log.unit) || log.visibility === 'team')
-    return (await describeLogs(ctx, visible)) as never
   },
 })
 

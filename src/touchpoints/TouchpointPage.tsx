@@ -1,7 +1,5 @@
-import type { TouchpointKey } from "@convex/constants";
 import { DOMAIN_LABELS, TOUCHPOINT_LABELS } from "@convex/constants";
 import { ArrowLeft } from "@phosphor-icons/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { MetricCard } from "@/design-system/metrics";
 import {
@@ -13,21 +11,16 @@ import {
 	RiskBadge,
 } from "@/design-system/ui";
 import { relativeTime } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
+import { api } from "@/lib/queries";
 import { DOMAIN_COLOR_VAR, TOUCHPOINT_GROUP } from "@/lib/risk";
-import { useActor } from "@/lib/session";
+import { useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
+import { SignalText } from "@/students/SignalText";
 
 export function TouchpointPage() {
-	const { token } = useActor();
-	const { source: sourceParam } = useParams({ from: "/touchpoints/$source" });
-	const source = sourceParam as TouchpointKey;
-	const { data } = useSuspenseQuery(
-		convexQuery(api.analytics.touchpointDetail, { token, source }),
-	);
-	const { data: stats } = useSuspenseQuery(
-		convexQuery(api.analytics.touchpointStats, { token }),
-	);
+	const { source } = useParams({ from: "/touchpoints/$source" });
+	const { data } = useStaffQuery(api.analytics.touchpointDetail, { source });
+	const { data: stats } = useStaffQuery(api.analytics.touchpointStats, {});
 
 	const stat = stats.find((row) => row.source === source);
 	const domain = TOUCHPOINT_GROUP[source];
@@ -102,7 +95,10 @@ export function TouchpointPage() {
 											<p className="text-sm font-medium text-ink">
 												{signal.title}
 											</p>
-											<p className="text-xs text-muted">{signal.detail}</p>
+											<SignalText
+												signal={signal}
+												studentName={signal.studentName}
+											/>
 											<Link
 												to="/students/$studentId"
 												params={{ studentId: signal.studentId }}

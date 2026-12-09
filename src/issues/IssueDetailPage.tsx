@@ -6,9 +6,8 @@ import {
 	UNIT_LABELS,
 } from "@convex/constants";
 import { issueStepsFor } from "@convex/states";
-import { useConvexMutation } from "@convex-dev/react-query";
 import { ArrowLeft } from "@phosphor-icons/react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -25,9 +24,15 @@ import {
 } from "@/design-system/ui";
 import { errorText } from "@/lib/errors";
 import { formatDate, relativeTime } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { type Actor, useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import {
+	type Actor,
+	useActor,
+	useStaffMutation,
+	useStaffQuery,
+} from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
+import { SignalText } from "@/students/SignalText";
 import {
 	canAssignTo,
 	canHandle,
@@ -42,12 +47,12 @@ import {
 type Detail = NonNullable<ReturnType<typeof useIssueDetail>["data"]>;
 
 function useIssueDetail(alertId: Id<"alerts">) {
-	return useSuspenseQuery(convexQuery(api.issues.detail, { alertId }));
+	return useStaffQuery(api.issues.detail, { alertId });
 }
 
 export function IssueDetailPage() {
 	const { alertId } = useParams({ from: "/issues/$alertId" });
-	const { data } = useIssueDetail(alertId as Id<"alerts">);
+	const { data } = useIssueDetail(alertId);
 
 	if (!data) {
 		return (
@@ -103,7 +108,7 @@ export function IssueDetailPage() {
 				<div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
 					<div className="flex flex-col gap-5 xl:col-span-2">
 						<History history={data.history} />
-						<Trail trail={data.trail} />
+						<Trail trail={data.trail} studentName={data.issue.studentName} />
 					</div>
 					<div className="flex flex-col gap-5">
 						<NextStep issue={issue} />
@@ -197,7 +202,13 @@ function History({ history }: { history: Detail["history"] }) {
 	);
 }
 
-function Trail({ trail }: { trail: Detail["trail"] }) {
+function Trail({
+	trail,
+	studentName,
+}: {
+	trail: Detail["trail"];
+	studentName: string;
+}) {
 	return (
 		<Panel>
 			<PanelHeader
@@ -214,7 +225,7 @@ function Trail({ trail }: { trail: Detail["trail"] }) {
 								<RiskDot level={entry.severity} className="mt-1.5" />
 								<div className="min-w-0 flex-1">
 									<p className="text-sm text-ink">{entry.title}</p>
-									<p className="text-xs text-muted">{entry.detail}</p>
+									<SignalText signal={entry} studentName={studentName} />
 								</div>
 								<div className="shrink-0 text-right">
 									<Badge>{TOUCHPOINT_LABELS[entry.source]}</Badge>
@@ -329,7 +340,6 @@ function NextStep({ issue }: { issue: Issue }) {
 }
 
 function StepForm({ issue, actor }: { issue: Issue; actor: Actor }) {
-	const { token } = useActor();
 	const steps = stepsFor(actor, issue);
 	const [step, setStep] = useState<Step>(steps[0]);
 
@@ -354,7 +364,7 @@ function StepForm({ issue, actor }: { issue: Issue; actor: Actor }) {
 				{step === "assign" ? (
 					<AssignForm issue={issue} actor={actor} />
 				) : (
-					<NoteForm key={step} issue={issue} token={token} step={step} />
+					<NoteForm key={step} issue={issue} step={step} />
 				)}
 			</PanelBody>
 		</Panel>
@@ -362,15 +372,14 @@ function StepForm({ issue, actor }: { issue: Issue; actor: Actor }) {
 }
 
 function AssignForm({ issue, actor }: { issue: Issue; actor: Actor }) {
-	const { token } = useActor();
-	const { data: staff } = useSuspenseQuery(convexQuery(api.issues.staff, {}));
+	const { data: staff } = useStaffQuery(api.issues.staff, {});
 	const people = staff.filter((member) => canAssignTo(actor, member));
 	const [staffId, setStaffId] = useState<string>(
 		suggestedStaff(issue, people)?._id ?? "",
 	);
 	const [note, setNote] = useState("");
 	const assign = useMutation({
-		mutationFn: useConvexMutation(api.issues.assign),
+		mutationFn: useStaffMutation(api.issues.assign),
 	});
 
 	return (
@@ -380,7 +389,6 @@ function AssignForm({ issue, actor }: { issue: Issue; actor: Actor }) {
 				event.preventDefault();
 				assign.mutate({
 					alertId: issue._id,
-					token,
 					staffId: staffId as Id<"staff">,
 					note,
 				});
@@ -439,11 +447,9 @@ const NOTE_PROMPTS: Record<
 
 function NoteForm({
 	issue,
-	token,
 	step,
 }: {
 	issue: Issue;
-	token: string;
 	step: Exclude<Step, "assign">;
 }) {
 	const [note, setNote] = useState("");
@@ -459,7 +465,6 @@ function NoteForm({
 				event.preventDefault();
 				run.mutate({
 					alertId: issue._id,
-					token,
 					note,
 				});
 			}}
@@ -495,20 +500,15 @@ function NoteForm({
 }
 
 function useStepMutation(step: Exclude<Step, "assign">) {
-	const start = useConvexMutation(api.issues.start);
-	const escalate = useConvexMutation(api.issues.escalate);
-	const decide = useConvexMutation(api.issues.returnWithDecision);
-	const resolve = useConvexMutation(api.issues.resolve);
-	const note = useConvexMutation(api.issues.addNote);
-	return (args: { alertId: Id<"alerts">; token: string; note: string }) => {
-		if (step === "start")
-			return start({ alertId: args.alertId, token: args.token });
+	const start = useStaffMutation(api.issues.start);
+	const escalate = useStaffMutation(api.issues.escalate);
+	const decide = useStaffMutation(api.issues.returnWithDecision);
+	const resolve = useStaffMutation(api.issues.resolve);
+	const note = useStaffMutation(api.issues.addNote);
+	return (args: { alertId: Id<"alerts">; note: string }) => {
+		if (step === "start") return start({ alertId: args.alertId });
 		if (step === "resolve")
-			return resolve({
-				alertId: args.alertId,
-				token: args.token,
-				outcome: args.note,
-			});
+			return resolve({ alertId: args.alertId, outcome: args.note });
 		if (step === "escalate") return escalate(args);
 		if (step === "decide") return decide(args);
 		return note(args);

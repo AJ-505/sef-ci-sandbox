@@ -243,16 +243,16 @@ export function FieldLabel({
 	);
 }
 
-export function Select({
+export function Select<V extends string>({
 	value,
 	onChange,
 	options,
 	ariaLabel,
 	className,
 }: {
-	value: string;
-	onChange: (value: string) => void;
-	options: Array<{ value: string; label: string }>;
+	value: V;
+	onChange: (value: V) => void;
+	options: Array<{ value: V; label: string }>;
 	ariaLabel: string;
 	className?: string;
 }) {
@@ -260,7 +260,7 @@ export function Select({
 		<select
 			aria-label={ariaLabel}
 			value={value}
-			onChange={(event) => onChange(event.target.value)}
+			onChange={(event) => onChange(event.target.value as V)}
 			className={cx(
 				"h-8 rounded-md border border-border bg-panel px-2 text-xs text-ink-soft transition-colors hover:border-border-strong focus:border-accent focus:outline-none",
 				className,

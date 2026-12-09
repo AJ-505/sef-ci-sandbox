@@ -1,0 +1,1663 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEF · Architecture</title>
+<style>
+:root{
+  --sans:"Geist","Geist Variable",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"Geist Mono","Geist Mono Variable",ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,monospace;
+}
+[data-theme=dark]{
+  --bg:#090c11;--dot:#1b232e;--panel:rgba(16,20,27,.86);--panel-solid:#10141b;--raise:#161b24;
+  --line:#222a35;--line-strong:#323c4a;--ink:#e9edf3;--ink-soft:#c3cbd7;--muted:#8792a4;--faint:#566173;
+  --accent:#ff5a1f;--accent-ink:#fff;
+  --t-people:#8ea2ff;--t-screens:#3fd0c9;--t-server:#f5b544;--t-data:#c08cff;
+  --read:#6aa8ff;--write:#ff8a3d;
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -18px rgba(0,0,0,.8);
+  color-scheme:dark;
+}
+[data-theme=light]{
+  --bg:#f2f4f7;--dot:#d9dee6;--panel:rgba(255,255,255,.9);--panel-solid:#ffffff;--raise:#f6f7f9;
+  --line:#e1e5eb;--line-strong:#c9d0da;--ink:#121620;--ink-soft:#343b47;--muted:#636d7e;--faint:#9aa3b1;
+  --accent:#e8490f;--accent-ink:#fff;
+  --t-people:#4f63e0;--t-screens:#0e9f98;--t-server:#c27c0e;--t-data:#8a52e0;
+  --read:#2f6fe0;--write:#e0641c;
+  --shadow:0 18px 40px -20px rgba(20,28,38,.35);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:32px 32px;min-height:100vh}
+button{font:inherit;color:inherit}
+a{color:inherit}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+#bar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px;padding:14px 14px 16px;background:linear-gradient(var(--bg) 72%,transparent)}
+.chip{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);text-decoration:none;font-size:13px;font-weight:600;color:var(--ink-soft)}
+a.chip:hover{color:var(--ink)}
+.brand{flex:none}
+.brand .mark{font:700 11px var(--mono);letter-spacing:.08em;background:var(--accent);color:var(--accent-ink);padding:3px 6px;border-radius:6px}
+.brand .title{font-weight:600;font-size:13.5px;white-space:nowrap;color:var(--ink)}
+.search{width:min(380px,40vw);padding:0 10px;min-width:0}
+.search svg{flex:none;color:var(--muted)}
+.search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--ink);font:500 13.5px var(--sans)}
+.search input::placeholder{color:var(--faint)}
+kbd{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--raise)}
+.spacer{flex:1}
+.iconbtn{width:40px;height:40px;padding:0;display:grid;place-items:center;flex:none;cursor:pointer;border:1px solid var(--line)}
+.iconbtn:hover{color:var(--ink)}
+
+#sheet{position:relative;max-width:1240px;margin:0 auto;padding:6px 384px 80px 24px}
+#wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:1}
+#wires path{fill:none;stroke-width:1.6;opacity:.9}
+#wires .w-use{stroke:var(--muted);stroke-dasharray:2 5;stroke-linecap:round}
+#wires .w-call{stroke:var(--t-screens)}
+#wires .w-read{stroke:var(--read);stroke-dasharray:6 4}
+#wires .w-write{stroke:var(--write)}
+#wires .w-enter{stroke:var(--t-people)}
+
+.intro{margin:14px 0 26px;max-width:720px}
+.intro h1{margin:0 0 8px;font-size:26px;letter-spacing:-.02em;font-weight:680}
+.intro p{margin:0;color:var(--ink-soft);font-size:14px;line-height:1.55}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:12px;color:var(--muted)}
+.key span{display:flex;align-items:center;gap:7px}
+.key svg{flex:none}
+
+.tier{position:relative;margin:0 0 10px;padding:16px 16px 18px;border-radius:16px;border:1px solid var(--line);background:color-mix(in oklab,var(--tc) 3%,var(--panel));box-shadow:var(--shadow)}
+.tier[data-tier=people]{--tc:var(--t-people)}.tier[data-tier=screens]{--tc:var(--t-screens)}.tier[data-tier=server]{--tc:var(--t-server)}.tier[data-tier=data]{--tc:var(--t-data)}
+.thead{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.tnum{font:700 11px var(--mono);color:var(--tc);border:1px solid color-mix(in oklab,var(--tc) 50%,var(--line));border-radius:6px;padding:2px 6px}
+.thead h2{margin:0;font-size:16px;font-weight:650;letter-spacing:-.01em}
+.thead p{margin:0;font-size:12.5px;color:var(--muted)}
+.between{position:relative;display:flex;align-items:center;gap:10px;margin:0 0 10px 28px;font-size:12px;color:var(--muted)}
+.between svg{flex:none;color:var(--faint)}
+
+.group{margin-top:14px}
+.group:first-of-type{margin-top:0}
+.ghead{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}
+.ghead h3{margin:0;font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:color-mix(in oklab,var(--tc) 70%,var(--ink))}
+.ghead p{margin:0;font-size:12px;color:var(--faint)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tier[data-tier=data] .cards{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
+
+.card{scroll-margin-top:96px;position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:58px;padding:9px 11px;border-radius:11px;border:1px solid var(--line);background:var(--panel-solid);cursor:pointer;text-align:left;transition:opacity .16s,border-color .16s,transform .16s}
+.card:hover,.card:focus-visible{border-color:color-mix(in oklab,var(--tc) 70%,var(--line));outline:0}
+.card .cl{font-weight:600;font-size:13px;color:var(--ink);line-height:1.25}
+.card .cm{font:500 10.5px var(--mono);color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.card .cn{font-size:11.5px;color:var(--muted)}
+.card .bar{position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--tc);opacity:.6}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.card.near{border-color:color-mix(in oklab,var(--tc) 80%,var(--line))}
+.card.r-read{box-shadow:inset 0 -2px 0 var(--read)}
+.card.r-write{box-shadow:inset 0 -2px 0 var(--write)}
+.card.r-read.r-write{box-shadow:inset 0 -2px 0 var(--write),inset 0 -4px 0 var(--read)}
+.focusing .card:not(.sel):not(.near){opacity:.18}
+.searching .card:not(.hit){opacity:.18}
+
+#insp{position:fixed;z-index:5;top:72px;right:14px;width:350px;max-height:calc(100vh - 86px);display:flex;flex-direction:column;overflow:hidden}
+.ihead{display:flex;align-items:center;gap:6px;padding:8px 8px 0 14px}
+.crumb{flex:1;min-width:0;font:500 11px var(--mono);color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.crumb b{color:var(--tc);font-weight:600}
+.ihead button{width:28px;height:28px;border-radius:8px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.ihead button:hover{background:var(--raise);color:var(--ink)}
+.ibody{overflow:auto;padding:4px 14px 16px}
+.ibody h2{margin:6px 0 2px;font-size:19px;font-weight:650;letter-spacing:-.01em}
+.ibody .isub{margin:0;font:500 11px var(--mono);color:var(--faint)}
+.ibody .note{margin:10px 0 0;font-size:13px;line-height:1.5;color:var(--ink-soft)}
+.ibody h3{margin:16px 0 6px;font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--faint);display:flex;justify-content:space-between}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.pill{font:500 11px var(--mono);padding:3px 8px;border-radius:7px;border:1px solid var(--line-strong);color:var(--ink-soft);background:var(--raise)}
+button.pill{cursor:pointer}
+button.pill:hover{border-color:var(--accent);color:var(--ink)}
+.pill.read{border-color:color-mix(in oklab,var(--read) 60%,var(--line))}
+.pill.write{border-color:color-mix(in oklab,var(--write) 70%,var(--line))}
+.pill small{color:var(--faint);margin-left:4px}
+.empty{font-size:12px;color:var(--faint)}
+.open{display:flex;align-items:center;gap:8px;margin-top:16px;padding:9px 11px;border-radius:10px;border:1px dashed var(--line-strong);font:500 12px var(--sans);color:var(--ink-soft);text-decoration:none}
+.open:hover{color:var(--ink);border-color:var(--accent)}
+.home h2{font-size:16px}
+.home ol{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.55;color:var(--ink-soft)}
+.home li{margin-bottom:6px}
+.stat{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:12px}
+.stat div{padding:8px 10px;border-radius:10px;background:var(--raise);border:1px solid var(--line)}
+.stat b{display:block;font-size:18px;font-weight:680}
+.stat span{font-size:11.5px;color:var(--muted)}
+
+#err{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:10px 14px;border-color:#ff6b6b;color:#ff6b6b;font:500 12px var(--mono);max-width:80vw;z-index:6;white-space:pre-wrap}
+#err[hidden]{display:none}
+
+@media (max-width:980px){#sheet{padding:6px 16px 60vh}#insp{left:14px;right:14px;width:auto;top:auto;bottom:14px;max-height:48vh}.brand .title{display:none}.search{flex:1;width:auto}}
+@media (max-width:600px){#bar{flex-wrap:wrap}.search{order:5;flex-basis:100%}.search kbd{display:none}}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<header id="bar">
+  <div class="chip brand"><span class="mark">SEF</span><span class="title">Architecture</span></div>
+  <label class="chip search">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Find a screen, module, function or table" autocomplete="off" spellcheck="false" aria-label="Find">
+    <kbd>/</kbd>
+  </label>
+  <div class="spacer"></div>
+  <a class="chip" href="statechart.html" title="Every flow, step by step">State chart</a>
+  <button id="theme" class="chip iconbtn" aria-label="Switch theme" title="Switch theme">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>
+  </button>
+</header>
+
+<main id="sheet">
+  <svg id="wires" aria-hidden="true"></svg>
+  <section class="intro">
+    <h1>How the Student Experience Framework fits together</h1>
+    <p>Read from the top down. People and outside systems use the screens. The screens call the server through one sign-in check. The server decides with shared rules and keeps everything in tables. Select any box to see what it touches, and open the state chart to see its steps.</p>
+    <div class="key" aria-label="Line key">
+      <span><svg width="26" height="6"><path d="M1 3h24" stroke="var(--t-screens)" stroke-width="2"/></svg>calls</span>
+      <span><svg width="26" height="6"><path d="M1 3h24" stroke="var(--muted)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/></svg>uses</span>
+      <span><svg width="26" height="6"><path d="M1 3h24" stroke="var(--read)" stroke-width="2" stroke-dasharray="6 4"/></svg>reads</span>
+      <span><svg width="26" height="6"><path d="M1 3h24" stroke="var(--write)" stroke-width="2"/></svg>adds rows</span>
+    </div>
+  </section>
+  <div id="tiers"></div>
+</main>
+
+<aside id="insp" class="panel" aria-live="polite">
+  <div class="ihead">
+    <div class="crumb" id="crumb"></div>
+    <button id="close" aria-label="Close" title="Close (Esc)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="ibody" id="ibody"></div>
+</aside>
+<div id="err" class="panel" hidden></div>
+
+<script type="application/json" id="static">
+{
+	"tiers": [
+		{ "id": "people", "label": "People and outside systems", "summary": "Who and what starts every change." },
+		{ "id": "screens", "label": "Screens", "summary": "One folder in src per area. Each route opens one page." },
+		{ "id": "server", "label": "Server modules", "summary": "Convex functions in convex. Every screen call passes the sign-in check in access.ts first." },
+		{ "id": "data", "label": "Tables", "summary": "Convex tables from convex/schema.ts." }
+	],
+	"between": [
+		"Staff sign in. Forms, the webhook, the SIMS file and the clock bring data in.",
+		"Screens call server functions with the session token.",
+		"Modules read tables with indexes and add rows."
+	],
+	"actors": [
+		{ "id": "officer", "label": "Officers", "kind": "Staff", "summary": "Unit staff such as counselling, academic support and residence life. They record concerns, work the issues on their desk and see notes for their own unit only.", "areas": ["sign-in", "capture", "issues", "inbox"], "modules": [] },
+		{ "id": "director", "label": "Director's office", "kind": "Staff", "summary": "Assigns and escalates issues, connects forms, brings in attendance files and reads the audit trail.", "areas": ["sign-in", "assignment", "sources", "import", "reports"], "modules": [] },
+		{ "id": "vc", "label": "Vice-Chancellor", "kind": "Staff", "summary": "Receives the issues the Director's office escalates, and reads the trends and reports.", "areas": ["sign-in", "overview", "analytics", "reports"], "modules": [] },
+		{ "id": "msforms", "label": "Microsoft Forms", "kind": "Outside system", "summary": "The server pulls form answers through the Microsoft Graph API on a sync.", "areas": [], "modules": ["forms.client"], "region": "connect" },
+		{ "id": "webhook", "label": "Power Automate", "kind": "Outside system", "summary": "Pushes each new form answer to POST /ingest/ms-forms with the source's secret.", "areas": [], "modules": ["http"], "region": "webhook" },
+		{ "id": "sims", "label": "SIMS export", "kind": "Outside system", "summary": "A CSV of class attendance that the Director's office pastes or uploads.", "areas": ["import"], "modules": [], "region": "attendance" },
+		{ "id": "clock", "label": "Clock", "kind": "Outside system", "summary": "Scheduled jobs check silent sources, close stuck syncs and remove expired sessions.", "areas": [], "modules": ["crons"], "region": "timers" }
+	],
+	"areas": {
+		"sign-in": { "label": "Sign in", "summary": "Pick a staff persona or sign in, and get a session token.", "region": "session" },
+		"shell": { "label": "App shell", "summary": "The sidebar, the issue count on it, and the session hooks every screen uses to call the server.", "region": "session" },
+		"overview": { "label": "Home", "summary": "What needs attention now, across every unit." },
+		"capture": { "label": "Record", "summary": "Staff record a concern, a conduct note or a clinical note about a student.", "region": "capture" },
+		"inbox": { "label": "What came back", "summary": "Notices about issues a person raised or holds.", "region": "inbox" },
+		"issues": { "label": "Issues", "summary": "The work list. Take, start, escalate, hand back and solve issues.", "region": "issue" },
+		"assignment": { "label": "Assign work", "summary": "The Director's office places open issues on a desk." },
+		"reports": { "label": "Reports", "summary": "Period summaries, coverage and the audit trail." },
+		"sources": { "label": "Forms and sources", "summary": "Connect Microsoft Forms, map questions, sync, and review answers that need a person.", "region": "connect" },
+		"import": { "label": "Bring in a file", "summary": "Paste a SIMS attendance export, preview it, and save it.", "region": "attendance" },
+		"students": { "label": "Students", "summary": "The directory and each student's record.", "region": "student" },
+		"mentorship": { "label": "Mentorship", "summary": "Mentor requests, matches and sessions.", "region": "mreq" },
+		"residence": { "label": "Residence life", "summary": "Halls, rooms and housing issues.", "region": "housing" },
+		"student-life": { "label": "Student life", "summary": "Clubs, events and student council elections.", "region": "election" },
+		"hubs": { "label": "Hub coverage", "summary": "A shared panel the hub screens use to show how many students each hub reaches." },
+		"schools": { "label": "Schools", "summary": "Risk and support by school." },
+		"analytics": { "label": "Trends", "summary": "Signals, risk and support over time." },
+		"touchpoints": { "label": "Where records come from", "summary": "Each touchpoint and what it has sent in." },
+		"support": { "label": "Support given", "summary": "Every support action staff recorded." }
+	},
+	"roles": [
+		{ "id": "entry", "label": "Ways in", "summary": "Where a call, a webhook or the clock enters the server." },
+		{ "id": "workflow", "label": "Workflows", "summary": "Functions that change records." },
+		{ "id": "rules", "label": "Shared rules", "summary": "Plain functions that decide. Every workflow uses the same ones." },
+		{ "id": "reads", "label": "Read models", "summary": "Summaries and lists for the screens." },
+		{ "id": "setup", "label": "Clients and setup", "summary": "The Microsoft client, demo data, one-off fixes and the schema." }
+	],
+	"modules": {
+		"access": { "label": "Sign-in check", "role": "entry", "summary": "staffQuery, staffMutation and staffAction. Each one turns the session token into a staff member and refuses a call from an office that is too low.", "region": "session" },
+		"session": { "label": "Sessions", "role": "entry", "summary": "Sign in, sign out, the persona roster and session refresh.", "region": "token" },
+		"http": { "label": "Webhook", "role": "entry", "summary": "The HTTP route that Power Automate calls. It checks the source's secret and hands the answer to ingest.", "region": "webhook" },
+		"crons": { "label": "Schedule", "role": "entry", "summary": "When the housekeeping jobs run.", "region": "timers" },
+		"issues": { "label": "Issues", "role": "workflow", "summary": "Every step on an issue, the desk lists and who is told. raiseIssue opens one issue per student and risk.", "region": "issue" },
+		"capture": { "label": "Records", "role": "workflow", "summary": "Saves what staff record. Restricted notes keep only a summary, and revealing one is audited.", "region": "capture" },
+		"attendance": { "label": "Attendance", "role": "workflow", "summary": "Reads a SIMS file, previews it, saves it and raises a concern for each student under the floor.", "region": "attendance" },
+		"forms": { "label": "Forms sync", "role": "workflow", "summary": "Connects the office to Microsoft Forms and runs every sync, demo or live, through one runIngestion.", "region": "connect" },
+		"ingest": { "label": "Ingest", "role": "workflow", "summary": "Turns raw answers into stored answers and signals, and records each sync run.", "region": "run" },
+		"dataSources": { "label": "Data sources", "role": "workflow", "summary": "Create, change, pause and resume sources. Review the answers that did not match a student.", "region": "response" },
+		"inbox": { "label": "Inbox", "role": "workflow", "summary": "Writes and reads the notices staff get.", "region": "inbox" },
+		"audit": { "label": "Audit trail", "role": "workflow", "summary": "Writes one entry per sensitive action. Only the Director's office reads it." },
+		"housekeeping": { "label": "Housekeeping", "role": "workflow", "summary": "The jobs the clock runs.", "region": "timers" },
+		"mentorship": { "label": "Mentorship", "role": "workflow", "summary": "Requests, matches and sessions between mentors and students.", "region": "mreq" },
+		"residence": { "label": "Residence", "role": "workflow", "summary": "Hall occupancy and housing issues.", "region": "housing" },
+		"findings": { "label": "Findings", "role": "rules", "summary": "The one path from a finding to a risk indicator and an issue. Forms, the webhook, attendance and records all use it.", "region": "funnel" },
+		"states": { "label": "State rules", "role": "rules", "summary": "Every allowed move for issues, sources, answers, mentors, housing and elections, and who may take each step.", "region": "issue" },
+		"severity": { "label": "Severity", "role": "rules", "summary": "The one severity scale: rank, worst of two, most severe first, and what counts as serious." },
+		"indicators": { "label": "Risk indicators", "role": "rules", "summary": "Keeps one active indicator per student and risk, and raises its level.", "region": "indicator" },
+		"privacy": { "label": "Privacy", "role": "rules", "summary": "Which notes a person may read, and what is stored for a restricted note.", "region": "note" },
+		"classification": { "label": "Classification", "role": "rules", "summary": "Reads a form answer and decides its risk, severity and the student it is about." },
+		"sourceState": { "label": "Source state", "role": "rules", "summary": "Applies an event to a data source with the moves in states.ts.", "region": "source" },
+		"constants": { "label": "Constants", "role": "rules", "summary": "Every status, kind and label, as validators and typed lists." },
+		"csv": { "label": "CSV", "role": "rules", "summary": "Parses a CSV and reads counts and percentages from it." },
+		"analytics": { "label": "Analytics", "role": "reads", "summary": "The overview, trends, school breakdown, student directory and student profile." },
+		"reports": { "label": "Reports", "role": "reads", "summary": "Period summaries and hub coverage." },
+		"studentLife": { "label": "Student life", "role": "reads", "summary": "Clubs, events and elections.", "region": "election" },
+		"forms.client": { "label": "Microsoft client", "role": "setup", "summary": "Gets a token and reads forms and answers from Microsoft Graph." },
+		"demoForms": { "label": "Demo forms", "role": "setup", "summary": "The demo form templates and their answers." },
+		"seed": { "label": "Seed", "role": "setup", "summary": "Loads the demo students, hubs and history." },
+		"seedDesks": { "label": "Seed desks", "role": "setup", "summary": "Loads the staff list and puts demo issues on desks." },
+		"seedSources": { "label": "Seed sources", "role": "setup", "summary": "Loads the classification rules and connects the demo forms." },
+		"migrations": { "label": "Migrations", "role": "setup", "summary": "One-off fixes for data that an older version wrote." },
+		"schema": { "label": "Schema", "role": "setup", "summary": "Every table, its fields and its indexes." }
+	},
+	"tableGroups": [
+		{ "id": "people", "label": "People and sign-in", "tables": ["staff", "sessions", "students"] },
+		{ "id": "intake", "label": "What comes in", "tables": ["formsConnections", "dataSources", "ingestionRuns", "sourceResponses", "classificationRules", "importBatches", "attendance", "logs", "signals"] },
+		{ "id": "work", "label": "Risk and work", "tables": ["riskIndicators", "alerts", "issueEvents", "supportActions", "notifications", "auditLog"] },
+		{ "id": "hubs", "label": "Hubs", "tables": ["mentors", "mentorRequests", "mentorAssignments", "hostels", "residenceAssignments", "housingIssues", "clubs", "elections", "candidates", "studentEvents"] }
+	]
+}
+</script>
+
+<script type="application/json" id="derived">
+{
+	"tables": [
+		"alerts",
+		"attendance",
+		"auditLog",
+		"candidates",
+		"classificationRules",
+		"clubs",
+		"dataSources",
+		"elections",
+		"formsConnections",
+		"hostels",
+		"housingIssues",
+		"importBatches",
+		"ingestionRuns",
+		"issueEvents",
+		"logs",
+		"mentorAssignments",
+		"mentorRequests",
+		"mentors",
+		"notifications",
+		"residenceAssignments",
+		"riskIndicators",
+		"sessions",
+		"signals",
+		"sourceResponses",
+		"staff",
+		"studentEvents",
+		"students",
+		"supportActions"
+	],
+	"modules": [
+		{
+			"id": "access",
+			"publicFunctions": [],
+			"internalFunctions": [
+				"actor"
+			],
+			"officeOnly": [],
+			"uses": [
+				"constants"
+			],
+			"reads": [
+				"sessions"
+			],
+			"writes": []
+		},
+		{
+			"id": "analytics",
+			"publicFunctions": [
+				"alertFeed",
+				"directorySummary",
+				"facets",
+				"overview",
+				"riskDistribution",
+				"schoolBreakdown",
+				"signalTrend",
+				"studentDirectory",
+				"studentProfile",
+				"supportActionFeed",
+				"supportPipeline",
+				"topRiskStudents",
+				"touchpointCoverage",
+				"touchpointDetail",
+				"touchpointStats"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"constants",
+				"issues",
+				"privacy",
+				"severity",
+				"states"
+			],
+			"reads": [
+				"alerts",
+				"elections",
+				"housingIssues",
+				"mentorRequests",
+				"riskIndicators",
+				"signals",
+				"studentEvents",
+				"students",
+				"supportActions"
+			],
+			"writes": []
+		},
+		{
+			"id": "attendance",
+			"publicFunctions": [
+				"commit",
+				"preview",
+				"recentImports",
+				"rules"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"audit",
+				"constants",
+				"csv",
+				"findings",
+				"inbox"
+			],
+			"reads": [
+				"attendance",
+				"importBatches",
+				"students"
+			],
+			"writes": [
+				"attendance",
+				"importBatches"
+			]
+		},
+		{
+			"id": "audit",
+			"publicFunctions": [
+				"trail"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"constants"
+			],
+			"reads": [
+				"auditLog"
+			],
+			"writes": [
+				"auditLog"
+			]
+		},
+		{
+			"id": "capture",
+			"publicFunctions": [
+				"categories",
+				"findStudent",
+				"mineToday",
+				"raiseConcern",
+				"recentStudent",
+				"record",
+				"recordMany",
+				"revealNote"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"audit",
+				"constants",
+				"findings",
+				"inbox",
+				"privacy"
+			],
+			"reads": [
+				"logs",
+				"students"
+			],
+			"writes": [
+				"logs",
+				"signals"
+			]
+		},
+		{
+			"id": "classification",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"constants",
+				"severity"
+			],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "constants",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "crons",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"housekeeping"
+			],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "csv",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "dataSources",
+			"publicFunctions": [
+				"create",
+				"detail",
+				"ignoreResponse",
+				"linkResponse",
+				"list",
+				"pauseSource",
+				"remove",
+				"reprocess",
+				"responses",
+				"resumeSource",
+				"rules",
+				"studentName",
+				"studentSearch",
+				"summary",
+				"update"
+			],
+			"internalFunctions": [
+				"createForDemo",
+				"forSync"
+			],
+			"officeOnly": [
+				{
+					"name": "create",
+					"office": "director"
+				},
+				{
+					"name": "ignoreResponse",
+					"office": "director"
+				},
+				{
+					"name": "linkResponse",
+					"office": "director"
+				},
+				{
+					"name": "pauseSource",
+					"office": "director"
+				},
+				{
+					"name": "remove",
+					"office": "director"
+				},
+				{
+					"name": "reprocess",
+					"office": "director"
+				},
+				{
+					"name": "resumeSource",
+					"office": "director"
+				},
+				{
+					"name": "update",
+					"office": "director"
+				}
+			],
+			"uses": [
+				"access",
+				"classification",
+				"constants",
+				"findings",
+				"severity",
+				"sourceState",
+				"states"
+			],
+			"reads": [
+				"classificationRules",
+				"dataSources",
+				"ingestionRuns",
+				"sourceResponses",
+				"students"
+			],
+			"writes": [
+				"dataSources"
+			]
+		},
+		{
+			"id": "demoForms",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"classification",
+				"constants"
+			],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "findings",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"constants",
+				"indicators",
+				"issues"
+			],
+			"reads": [],
+			"writes": [
+				"signals"
+			]
+		},
+		{
+			"id": "forms",
+			"publicFunctions": [
+				"availableForms",
+				"connectDemo",
+				"officeConnection",
+				"saveOfficeConnection",
+				"sync"
+			],
+			"internalFunctions": [
+				"officeConnectionInternal",
+				"sampleStudents"
+			],
+			"officeOnly": [
+				{
+					"name": "connectDemo",
+					"office": "director"
+				},
+				{
+					"name": "saveOfficeConnection",
+					"office": "director"
+				},
+				{
+					"name": "sync",
+					"office": "director"
+				}
+			],
+			"uses": [
+				"access",
+				"dataSources",
+				"demoForms",
+				"forms.client",
+				"ingest"
+			],
+			"reads": [
+				"formsConnections",
+				"students"
+			],
+			"writes": [
+				"formsConnections"
+			]
+		},
+		{
+			"id": "forms.client",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "housekeeping",
+			"publicFunctions": [],
+			"internalFunctions": [
+				"daily",
+				"pingSource",
+				"sweepRuns",
+				"sweepSessions"
+			],
+			"officeOnly": [],
+			"uses": [
+				"inbox",
+				"sourceState"
+			],
+			"reads": [
+				"dataSources",
+				"ingestionRuns",
+				"sessions"
+			],
+			"writes": []
+		},
+		{
+			"id": "http",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"ingest"
+			],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "inbox",
+			"publicFunctions": [
+				"list",
+				"markAllRead",
+				"markRead",
+				"unreadCount"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"constants"
+			],
+			"reads": [
+				"notifications",
+				"staff"
+			],
+			"writes": [
+				"notifications"
+			]
+		},
+		{
+			"id": "indicators",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"constants",
+				"severity"
+			],
+			"reads": [
+				"riskIndicators"
+			],
+			"writes": [
+				"riskIndicators"
+			]
+		},
+		{
+			"id": "ingest",
+			"publicFunctions": [],
+			"internalFunctions": [
+				"finishRun",
+				"ingestBatch",
+				"ingestOne",
+				"sourceSecret",
+				"startRun",
+				"timeoutRun"
+			],
+			"officeOnly": [],
+			"uses": [
+				"classification",
+				"constants",
+				"findings",
+				"sourceState"
+			],
+			"reads": [
+				"ingestionRuns",
+				"sourceResponses",
+				"students"
+			],
+			"writes": [
+				"ingestionRuns",
+				"sourceResponses"
+			]
+		},
+		{
+			"id": "issues",
+			"publicFunctions": [
+				"addNote",
+				"assign",
+				"detail",
+				"escalate",
+				"onMyDeskCount",
+				"open",
+				"recentlyResolved",
+				"resolve",
+				"returnWithDecision",
+				"staff",
+				"start"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"constants",
+				"findings",
+				"inbox",
+				"indicators",
+				"privacy",
+				"severity",
+				"states"
+			],
+			"reads": [
+				"alerts",
+				"issueEvents",
+				"signals",
+				"staff"
+			],
+			"writes": [
+				"alerts",
+				"issueEvents",
+				"supportActions"
+			]
+		},
+		{
+			"id": "mentorship",
+			"publicFunctions": [
+				"assignMentor",
+				"assignments",
+				"declineRequest",
+				"hubSummary",
+				"logSession",
+				"mentorDirectory",
+				"requests",
+				"setAssignmentStatus"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"constants",
+				"states"
+			],
+			"reads": [
+				"mentorAssignments",
+				"mentorRequests",
+				"mentors"
+			],
+			"writes": [
+				"mentorAssignments"
+			]
+		},
+		{
+			"id": "migrations",
+			"publicFunctions": [],
+			"internalFunctions": [
+				"dropStaleFields",
+				"linkSignalsToLogs"
+			],
+			"officeOnly": [],
+			"uses": [],
+			"reads": [
+				"dataSources",
+				"elections",
+				"logs",
+				"signals"
+			],
+			"writes": []
+		},
+		{
+			"id": "privacy",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"constants"
+			],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "reports",
+			"publicFunctions": [
+				"coverage",
+				"periodSummary"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"constants",
+				"issues",
+				"severity"
+			],
+			"reads": [
+				"alerts",
+				"riskIndicators",
+				"signals",
+				"students"
+			],
+			"writes": []
+		},
+		{
+			"id": "residence",
+			"publicFunctions": [
+				"createIssue",
+				"hostels",
+				"hubSummary",
+				"issues",
+				"residents",
+				"setIssueStatus"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"audit",
+				"constants",
+				"states"
+			],
+			"reads": [
+				"hostels",
+				"housingIssues",
+				"residenceAssignments"
+			],
+			"writes": [
+				"housingIssues"
+			]
+		},
+		{
+			"id": "schema",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"constants"
+			],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "seed",
+			"publicFunctions": [],
+			"internalFunctions": [
+				"clear",
+				"generateChunk",
+				"seed",
+				"seedCandidates",
+				"seedReference"
+			],
+			"officeOnly": [],
+			"uses": [
+				"constants",
+				"seedDesks",
+				"seedSources",
+				"states"
+			],
+			"reads": [
+				"candidates",
+				"elections",
+				"hostels",
+				"mentors",
+				"students"
+			],
+			"writes": [
+				"alerts",
+				"candidates",
+				"clubs",
+				"elections",
+				"hostels",
+				"housingIssues",
+				"mentorAssignments",
+				"mentorRequests",
+				"mentors",
+				"residenceAssignments",
+				"riskIndicators",
+				"signals",
+				"studentEvents",
+				"students",
+				"supportActions"
+			]
+		},
+		{
+			"id": "seedDesks",
+			"publicFunctions": [],
+			"internalFunctions": [
+				"run"
+			],
+			"officeOnly": [],
+			"uses": [
+				"constants"
+			],
+			"reads": [
+				"alerts",
+				"issueEvents",
+				"staff",
+				"supportActions"
+			],
+			"writes": [
+				"issueEvents",
+				"staff"
+			]
+		},
+		{
+			"id": "seedSources",
+			"publicFunctions": [],
+			"internalFunctions": [
+				"clearSources",
+				"insertRules",
+				"seedSources"
+			],
+			"officeOnly": [],
+			"uses": [
+				"classification",
+				"demoForms",
+				"forms",
+				"session"
+			],
+			"reads": [
+				"classificationRules",
+				"dataSources",
+				"signals"
+			],
+			"writes": [
+				"classificationRules"
+			]
+		},
+		{
+			"id": "session",
+			"publicFunctions": [
+				"roster",
+				"signIn",
+				"signOut",
+				"whoami"
+			],
+			"internalFunctions": [
+				"mintForSeed"
+			],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"audit",
+				"constants"
+			],
+			"reads": [
+				"sessions",
+				"staff"
+			],
+			"writes": [
+				"sessions"
+			]
+		},
+		{
+			"id": "severity",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"constants"
+			],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "sourceState",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"constants",
+				"states"
+			],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "states",
+			"publicFunctions": [],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"constants"
+			],
+			"reads": [],
+			"writes": []
+		},
+		{
+			"id": "studentLife",
+			"publicFunctions": [
+				"clubs",
+				"electionDetail",
+				"elections",
+				"events",
+				"hubSummary"
+			],
+			"internalFunctions": [],
+			"officeOnly": [],
+			"uses": [
+				"access",
+				"constants",
+				"states"
+			],
+			"reads": [
+				"candidates",
+				"clubs",
+				"elections",
+				"studentEvents"
+			],
+			"writes": []
+		}
+	],
+	"areas": [
+		{
+			"id": "analytics",
+			"routes": [
+				"/analytics"
+			],
+			"calls": [
+				"analytics.overview",
+				"analytics.riskDistribution",
+				"analytics.schoolBreakdown",
+				"analytics.signalTrend",
+				"analytics.supportPipeline"
+			]
+		},
+		{
+			"id": "assignment",
+			"routes": [
+				"/assignment"
+			],
+			"calls": [
+				"issues.assign",
+				"issues.open",
+				"issues.staff"
+			]
+		},
+		{
+			"id": "capture",
+			"routes": [
+				"/log"
+			],
+			"calls": [
+				"capture.categories",
+				"capture.findStudent",
+				"capture.mineToday",
+				"capture.raiseConcern",
+				"capture.recentStudent",
+				"capture.record"
+			]
+		},
+		{
+			"id": "hubs",
+			"routes": [],
+			"calls": [
+				"analytics.touchpointCoverage"
+			]
+		},
+		{
+			"id": "import",
+			"routes": [
+				"/import"
+			],
+			"calls": [
+				"attendance.commit",
+				"attendance.preview",
+				"attendance.recentImports",
+				"attendance.rules"
+			]
+		},
+		{
+			"id": "inbox",
+			"routes": [
+				"/inbox"
+			],
+			"calls": [
+				"inbox.list",
+				"inbox.markAllRead",
+				"inbox.markRead"
+			]
+		},
+		{
+			"id": "issues",
+			"routes": [
+				"/issues/",
+				"/issues/$alertId"
+			],
+			"calls": [
+				"issues.addNote",
+				"issues.assign",
+				"issues.detail",
+				"issues.escalate",
+				"issues.open",
+				"issues.recentlyResolved",
+				"issues.resolve",
+				"issues.returnWithDecision",
+				"issues.staff",
+				"issues.start"
+			]
+		},
+		{
+			"id": "mentorship",
+			"routes": [
+				"/mentorship"
+			],
+			"calls": [
+				"mentorship.assignMentor",
+				"mentorship.assignments",
+				"mentorship.declineRequest",
+				"mentorship.hubSummary",
+				"mentorship.logSession",
+				"mentorship.mentorDirectory",
+				"mentorship.requests",
+				"mentorship.setAssignmentStatus"
+			]
+		},
+		{
+			"id": "overview",
+			"routes": [
+				"/"
+			],
+			"calls": [
+				"analytics.signalTrend",
+				"issues.open",
+				"issues.recentlyResolved"
+			]
+		},
+		{
+			"id": "reports",
+			"routes": [
+				"/reports"
+			],
+			"calls": [
+				"audit.trail",
+				"reports.coverage",
+				"reports.periodSummary"
+			]
+		},
+		{
+			"id": "residence",
+			"routes": [
+				"/residence"
+			],
+			"calls": [
+				"residence.hostels",
+				"residence.hubSummary",
+				"residence.issues",
+				"residence.residents",
+				"residence.setIssueStatus"
+			]
+		},
+		{
+			"id": "schools",
+			"routes": [
+				"/schools"
+			],
+			"calls": [
+				"analytics.schoolBreakdown"
+			]
+		},
+		{
+			"id": "shell",
+			"routes": [],
+			"calls": [
+				"inbox.unreadCount",
+				"issues.onMyDeskCount",
+				"session.whoami"
+			]
+		},
+		{
+			"id": "sign-in",
+			"routes": [],
+			"calls": [
+				"session.roster"
+			]
+		},
+		{
+			"id": "sources",
+			"routes": [
+				"/sources/",
+				"/sources/$sourceId"
+			],
+			"calls": [
+				"dataSources.create",
+				"dataSources.detail",
+				"dataSources.ignoreResponse",
+				"dataSources.linkResponse",
+				"dataSources.list",
+				"dataSources.pauseSource",
+				"dataSources.reprocess",
+				"dataSources.resumeSource",
+				"dataSources.studentSearch",
+				"dataSources.summary",
+				"forms.availableForms",
+				"forms.connectDemo",
+				"forms.officeConnection",
+				"forms.saveOfficeConnection",
+				"forms.sync"
+			]
+		},
+		{
+			"id": "student-life",
+			"routes": [
+				"/student-life"
+			],
+			"calls": [
+				"studentLife.clubs",
+				"studentLife.electionDetail",
+				"studentLife.elections",
+				"studentLife.events",
+				"studentLife.hubSummary"
+			]
+		},
+		{
+			"id": "students",
+			"routes": [
+				"/students/",
+				"/students/$studentId"
+			],
+			"calls": [
+				"analytics.directorySummary",
+				"analytics.facets",
+				"analytics.studentDirectory",
+				"analytics.studentProfile",
+				"capture.revealNote"
+			]
+		},
+		{
+			"id": "support",
+			"routes": [
+				"/support"
+			],
+			"calls": [
+				"analytics.supportActionFeed",
+				"analytics.supportPipeline"
+			]
+		},
+		{
+			"id": "touchpoints",
+			"routes": [
+				"/touchpoints/",
+				"/touchpoints/$source"
+			],
+			"calls": [
+				"analytics.overview",
+				"analytics.touchpointDetail",
+				"analytics.touchpointStats"
+			]
+		}
+	]
+}
+</script>
+
+<script>
+(() => {
+"use strict";
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => {
+	const n = document.createElement(tag);
+	if (cls) n.className = cls;
+	if (text !== undefined) n.textContent = text;
+	return n;
+};
+const fail = (message) => {
+	const box = $("#err");
+	box.textContent = message;
+	box.hidden = false;
+};
+
+let S, D;
+try {
+	S = JSON.parse($("#static").textContent);
+	D = JSON.parse($("#derived").textContent);
+} catch (error) {
+	fail(`The model on this page is not valid JSON. ${error.message}`);
+	return;
+}
+
+const nodes = new Map();
+const add = (kind, id, data) => nodes.set(`${kind}:${id}`, { key: `${kind}:${id}`, kind, id, out: [], in: [], ...data });
+const link = (from, to, type) => {
+	const a = nodes.get(from);
+	const b = nodes.get(to);
+	if (!a || !b || from === to) return;
+	if (a.out.some((e) => e.to === to && e.type === type)) return;
+	a.out.push({ to, type });
+	b.in.push({ from, type });
+};
+
+for (const actor of S.actors) add("p", actor.id, { tier: "people", label: actor.label, meta: actor.kind, src: actor });
+for (const area of D.areas) add("a", area.id, { tier: "screens", label: S.areas[area.id]?.label ?? area.id, meta: area.routes[0] ?? `src/${area.id}`, src: S.areas[area.id] ?? {}, data: area });
+for (const mod of D.modules) add("m", mod.id, { tier: "server", label: S.modules[mod.id]?.label ?? mod.id, meta: `convex/${mod.id}.ts`, src: S.modules[mod.id] ?? {}, data: mod });
+for (const table of D.tables) add("t", table, { tier: "data", label: table, meta: "", src: {} });
+
+for (const actor of S.actors) {
+	for (const area of actor.areas) link(`p:${actor.id}`, `a:${area}`, "enter");
+	for (const mod of actor.modules) link(`p:${actor.id}`, `m:${mod}`, "enter");
+}
+for (const area of D.areas) for (const call of area.calls) link(`a:${area.id}`, `m:${call.split(".")[0]}`, "call");
+for (const mod of D.modules) {
+	for (const used of mod.uses) link(`m:${mod.id}`, `m:${used}`, "use");
+	for (const table of mod.reads) link(`m:${mod.id}`, `t:${table}`, "read");
+	for (const table of mod.writes) link(`m:${mod.id}`, `t:${table}`, "write");
+}
+
+const cardOf = new Map();
+function card(node, sub) {
+	const b = el("button", "card");
+	b.type = "button";
+	b.dataset.key = node.key;
+	b.append(el("span", "bar"), el("span", "cl", node.label));
+	if (node.meta) b.append(el("span", "cm", node.meta));
+	if (sub) b.append(el("span", "cn", sub));
+	b.addEventListener("click", () => select(selected === node.key ? null : node.key));
+	b.addEventListener("mouseenter", () => peek(node.key));
+	b.addEventListener("mouseleave", () => peek(null));
+	b.addEventListener("focus", () => peek(node.key));
+	b.addEventListener("blur", () => peek(null));
+	cardOf.set(node.key, b);
+	return b;
+}
+function group(label, summary, children) {
+	const g = el("div", "group");
+	if (label) {
+		const h = el("div", "ghead");
+		h.append(el("h3", "", label));
+		if (summary) h.append(el("p", "", summary));
+		g.append(h);
+	}
+	const grid = el("div", "cards");
+	grid.append(...children);
+	g.append(grid);
+	return g;
+}
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const sections = {
+	people: () => [
+		group("Staff", "Every office uses the same screens. The server decides what each office may do.", S.actors.filter((a) => a.kind === "Staff").map((a) => card(nodes.get(`p:${a.id}`)))),
+		group("Outside systems", "", S.actors.filter((a) => a.kind !== "Staff").map((a) => card(nodes.get(`p:${a.id}`)))),
+	],
+	screens: () => [
+		group("", "", D.areas.slice().sort((a, b) => order(a.id) - order(b.id)).map((area) => card(nodes.get(`a:${area.id}`), area.calls.length ? plural(area.calls.length, "server call") : "No server calls"))),
+	],
+	server: () => S.roles.map((role) => group(role.label, role.summary, D.modules.filter((m) => S.modules[m.id]?.role === role.id).map((m) => {
+		const count = m.publicFunctions.length + m.internalFunctions.length;
+		return card(nodes.get(`m:${m.id}`), count ? plural(count, "function") : `${plural(m.uses.length, "import")}`);
+	}))),
+	data: () => S.tableGroups.map((g) => group(g.label, "", g.tables.map((table) => {
+		const n = nodes.get(`t:${table}`);
+		return card(n, `${plural(n.in.filter((e) => e.type === "read").length, "reader")} · ${plural(n.in.filter((e) => e.type === "write").length, "writer")}`);
+	}))),
+};
+const areaOrder = Object.keys(S.areas);
+function order(id) {
+	const i = areaOrder.indexOf(id);
+	return i < 0 ? 999 : i;
+}
+
+const root = $("#tiers");
+S.tiers.forEach((tier, i) => {
+	if (i > 0) {
+		const b = el("div", "between");
+		b.innerHTML = '<svg width="14" height="18" viewBox="0 0 14 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 1v15M2 11l5 5 5-5"/></svg>';
+		b.append(el("span", "", S.between[i - 1]));
+		root.append(b);
+	}
+	const sec = el("section", "tier");
+	sec.dataset.tier = tier.id;
+	sec.id = `tier-${tier.id}`;
+	const head = el("div", "thead");
+	head.append(el("span", "tnum", String(i + 1)), el("h2", "", tier.label), el("p", "", tier.summary));
+	sec.append(head, ...sections[tier.id]());
+	root.append(sec);
+});
+
+const wires = $("#wires");
+const sheet = $("#sheet");
+const NS = "http://www.w3.org/2000/svg";
+function box(key) {
+	const c = cardOf.get(key);
+	const r = c.getBoundingClientRect();
+	const s = sheet.getBoundingClientRect();
+	return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+}
+function curve(a, b) {
+	if (Math.abs(a.y - b.y) < 4) {
+		const ax = a.x + a.w / 2, bx = b.x + b.w / 2, y = a.y;
+		const lift = Math.min(60, 18 + Math.abs(ax - bx) / 6);
+		return `M${ax},${y} C${ax},${y - lift} ${bx},${y - lift} ${bx},${y}`;
+	}
+	const down = a.y < b.y;
+	const ax = a.x + a.w / 2, ay = down ? a.y + a.h : a.y;
+	const bx = b.x + b.w / 2, by = down ? b.y : b.y + b.h;
+	const mid = (ay + by) / 2;
+	return `M${ax},${ay} C${ax},${mid} ${bx},${mid} ${bx},${by}`;
+}
+function edgesOf(key) {
+	const n = nodes.get(key);
+	return [...n.out.map((e) => ({ from: key, to: e.to, type: e.type })), ...n.in.map((e) => ({ from: e.from, to: key, type: e.type }))];
+}
+function draw(key) {
+	wires.replaceChildren();
+	for (const c of cardOf.values()) c.classList.remove("near", "sel", "r-read", "r-write");
+	document.body.classList.toggle("focusing", Boolean(key));
+	if (!key) return;
+	wires.setAttribute("width", sheet.scrollWidth);
+	wires.setAttribute("height", sheet.scrollHeight);
+	cardOf.get(key).classList.add("sel");
+	for (const e of edgesOf(key)) {
+		const other = e.from === key ? e.to : e.from;
+		const c = cardOf.get(other);
+		if (!c) continue;
+		c.classList.add("near");
+		if (e.type === "read" || e.type === "write") c.classList.add(`r-${e.type}`);
+		const p = document.createElementNS(NS, "path");
+		p.setAttribute("d", curve(box(e.from), box(e.to)));
+		p.setAttribute("class", `w-${e.type}`);
+		wires.append(p);
+	}
+}
+
+let selected = null;
+let peeking = null;
+function peek(key) {
+	peeking = key;
+	draw(key ?? selected);
+}
+
+function names(list, kind) {
+	const wrap = el("div", "chips");
+	if (!list.length) wrap.append(el("span", "empty", "None"));
+	for (const item of list) {
+		const key = item.key ?? `${kind}:${item}`;
+		const n = nodes.get(key);
+		const b = el(n ? "button" : "span", `pill${item.cls ? ` ${item.cls}` : ""}`, item.text ?? n?.label ?? item);
+		if (item.small) b.append(el("small", "", item.small));
+		if (n) {
+			b.type = "button";
+			b.addEventListener("click", () => select(key, true));
+		}
+		wrap.append(b);
+	}
+	return wrap;
+}
+function section(body, title, content, count) {
+	const h = el("h3", "", title);
+	if (count !== undefined) h.append(el("span", "", String(count)));
+	body.append(h, content);
+}
+function neighbours(key, type, dir) {
+	const n = nodes.get(key);
+	return (dir === "out" ? n.out.filter((e) => e.type === type).map((e) => e.to) : n.in.filter((e) => e.type === type).map((e) => e.from))
+		.map((k) => ({ key: k }))
+		.sort((a, b) => a.key.localeCompare(b.key));
+}
+const tierLabel = Object.fromEntries(S.tiers.map((t) => [t.id, t.label]));
+
+function home() {
+	const body = $("#ibody");
+	const insp = $("#insp");
+	insp.style.setProperty("--tc", "var(--accent)");
+	$("#crumb").replaceChildren(el("b", "", "Start here"));
+	body.replaceChildren();
+	const wrap = el("div", "home");
+	wrap.append(el("h2", "", "Four tiers, top to bottom"));
+	const ol = el("ol");
+	for (const [i, t] of S.tiers.entries()) {
+		const li = el("li");
+		li.append(el("b", "", `${t.label}. `), document.createTextNode(i < S.between.length ? S.between[i] : t.summary));
+		ol.append(li);
+	}
+	wrap.append(ol);
+	const stat = el("div", "stat");
+	const pub = D.modules.reduce((n, m) => n + m.publicFunctions.length, 0);
+	for (const [n, label] of [[D.areas.length, "screen areas"], [D.modules.length, "server modules"], [pub, "screen functions"], [D.tables.length, "tables"]]) {
+		const d = el("div");
+		d.append(el("b", "", String(n)), el("span", "", label));
+		stat.append(d);
+	}
+	wrap.append(stat);
+	wrap.append(el("p", "note", "Select a box to draw its lines. Hover to look without selecting. Press / to search, and Esc to come back here."));
+	const a = el("a", "open", "Open the state chart: every flow, step by step");
+	a.href = "statechart.html";
+	wrap.append(a);
+	body.append(wrap);
+}
+
+function inspect(key) {
+	const n = nodes.get(key);
+	const body = $("#ibody");
+	$("#insp").style.setProperty("--tc", `var(--t-${n.tier})`);
+	const crumb = $("#crumb");
+	crumb.replaceChildren(el("b", "", tierLabel[n.tier]));
+	if (n.kind === "m") crumb.append(document.createTextNode(` · ${S.roles.find((r) => r.id === n.src.role)?.label ?? ""}`));
+	body.replaceChildren(el("h2", "", n.label));
+	if (n.meta) body.append(el("p", "isub", n.meta));
+	if (n.src.summary) body.append(el("p", "note", n.src.summary));
+
+	if (n.kind === "p") {
+		section(body, "Uses", names([...neighbours(key, "enter", "out")]));
+	}
+	if (n.kind === "a") {
+		section(body, "Routes", names(n.data.routes.map((r) => ({ text: r }))), n.data.routes.length);
+		section(body, "Used by", names(neighbours(key, "enter", "in")));
+		section(body, "Calls", names(n.data.calls.map((c) => ({ key: `m:${c.split(".")[0]}`, text: c }))), n.data.calls.length);
+	}
+	if (n.kind === "m") {
+		const office = Object.fromEntries(n.data.officeOnly.map((o) => [o.name, o.office]));
+		section(body, "Screen functions", names(n.data.publicFunctions.map((f) => ({ text: f, small: office[f] ? `${office[f]} only` : "" }))), n.data.publicFunctions.length);
+		section(body, "Internal functions", names(n.data.internalFunctions.map((f) => ({ text: f }))), n.data.internalFunctions.length);
+		const callers = [...neighbours(key, "call", "in"), ...neighbours(key, "enter", "in")];
+		section(body, "Called by", names(callers), callers.length);
+		section(body, "Uses", names(neighbours(key, "use", "out")));
+		section(body, "Used by", names(neighbours(key, "use", "in")));
+		section(body, "Reads", names(neighbours(key, "read", "out").map((x) => ({ ...x, cls: "read" }))));
+		section(body, "Adds rows to", names(neighbours(key, "write", "out").map((x) => ({ ...x, cls: "write" }))));
+	}
+	if (n.kind === "t") {
+		section(body, "Read by", names(neighbours(key, "read", "in").map((x) => ({ ...x, cls: "read" }))));
+		section(body, "Rows added by", names(neighbours(key, "write", "in").map((x) => ({ ...x, cls: "write" }))));
+		body.append(el("p", "note", "Reads are index and table queries. A change to one row by its id is not drawn."));
+	}
+	if (n.src.region) {
+		const a = el("a", "open", "Open this in the state chart");
+		a.href = `statechart.html#${encodeURIComponent(`@${n.src.region}`)}`;
+		body.append(a);
+	}
+}
+
+function select(key, scroll = false) {
+	selected = key;
+	if (key) {
+		inspect(key);
+		history.replaceState(null, "", `#${encodeURIComponent(key)}`);
+		if (scroll) cardOf.get(key).scrollIntoView({ block: matchMedia("(max-width: 980px)").matches ? "start" : "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+	} else {
+		home();
+		history.replaceState(null, "", location.pathname + location.search);
+	}
+	draw(peeking ?? key);
+}
+
+const q = $("#q");
+function haystack(n) {
+	const parts = [n.label, n.id, n.meta, n.src.summary ?? ""];
+	if (n.data?.routes) parts.push(...n.data.routes);
+	if (n.data?.publicFunctions) parts.push(...n.data.publicFunctions, ...n.data.internalFunctions);
+	return parts.join(" ").toLowerCase();
+}
+const index = new Map([...nodes.values()].map((n) => [n.key, haystack(n)]));
+q.addEventListener("input", () => {
+	const text = q.value.trim().toLowerCase();
+	document.body.classList.toggle("searching", Boolean(text));
+	for (const [key, c] of cardOf) c.classList.toggle("hit", Boolean(text) && index.get(key).includes(text));
+});
+q.addEventListener("keydown", (e) => {
+	if (e.key !== "Enter") return;
+	const first = [...cardOf.values()].find((c) => c.classList.contains("hit"));
+	if (!first) return;
+	q.value = "";
+	q.dispatchEvent(new Event("input"));
+	q.blur();
+	select(first.dataset.key, true);
+});
+addEventListener("keydown", (e) => {
+	if (e.key === "/" && document.activeElement !== q) {
+		e.preventDefault();
+		q.focus();
+	}
+	if (e.key === "Escape") {
+		if (document.activeElement === q && q.value) {
+			q.value = "";
+			q.dispatchEvent(new Event("input"));
+		} else {
+			select(null);
+		}
+	}
+});
+$("#close").addEventListener("click", () => select(null));
+
+const themeKey = "sef-chart-theme";
+document.documentElement.dataset.theme = localStorage.getItem(themeKey) || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+$("#theme").addEventListener("click", () => {
+	const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+	document.documentElement.dataset.theme = next;
+	localStorage.setItem(themeKey, next);
+});
+
+let frame = 0;
+addEventListener("resize", () => {
+	clearTimeout(frame);
+	frame = setTimeout(() => draw(peeking ?? selected), 60);
+});
+
+const missing = [...nodes.values()].filter((n) => n.kind !== "t" && !n.src.summary).map((n) => n.key);
+if (missing.length) fail(`These parts have no words on this page yet: ${missing.join(", ")}. Add them to the static block.`);
+
+addEventListener("hashchange", () => {
+	const key = decodeURIComponent(location.hash.slice(1));
+	if (nodes.has(key) && key !== selected) select(key, true);
+});
+
+const initial = decodeURIComponent(location.hash.slice(1));
+if (initial && nodes.has(initial)) {
+	select(initial);
+	document.fonts.ready.then(() => {
+		cardOf.get(initial).scrollIntoView({ block: matchMedia("(max-width: 980px)").matches ? "start" : "center" });
+		draw(selected);
+	});
+} else {
+	home();
+}
+window.__arch = { nodes, select };
+})();
+</script>
+</body>
+</html>

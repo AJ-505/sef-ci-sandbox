@@ -1,9 +1,9 @@
 import type { Id } from './_generated/dataModel'
 import type { MutationCtx } from './_generated/server'
 import type { RiskType, Severity } from './constants'
+import { worseSeverity } from './severity'
 
 const SCORE_BY_SEVERITY: Record<Severity, number> = { low: 20, medium: 45, high: 70, critical: 90 }
-const RANK_BY_SEVERITY: Record<Severity, number> = { low: 0, medium: 1, high: 2, critical: 3 }
 
 /**
  * One live risk per student and type. A new finding raises the level and the
@@ -24,7 +24,7 @@ export async function upsertIndicator(
   const current = existing.find((indicator) => indicator.active && indicator.type === riskType)
   const score = SCORE_BY_SEVERITY[severity]
   if (current) {
-    const level = RANK_BY_SEVERITY[severity] > RANK_BY_SEVERITY[current.level] ? severity : current.level
+    const level = worseSeverity(current.level, severity)
     await ctx.db.patch(current._id, {
       level,
       score: Math.max(current.score, score),

@@ -199,8 +199,16 @@ export const notificationKind = v.union(
   v.literal('concern_resolved'),
   v.literal('concern_decided'),
   v.literal('concern_returned'),
-  v.literal('watch_list'),
   v.literal('source_synced'),
+)
+
+export const auditAction = v.union(
+  v.literal('sign_in'),
+  v.literal('raise_concern'),
+  v.literal('reveal_restricted'),
+  v.literal('import_attendance'),
+  v.literal('housing_issue'),
+  v.literal('housing_issue_status'),
 )
 
 export const attendanceSource = v.union(v.literal('sims'), v.literal('check_in'), v.literal('spreadsheet'))
@@ -237,6 +245,7 @@ export type LogCategory = Infer<typeof logCategory>
 export type LogVisibility = Infer<typeof logVisibility>
 export type NotificationKind = Infer<typeof notificationKind>
 export type AttendanceSource = Infer<typeof attendanceSource>
+export type AuditAction = Infer<typeof auditAction>
 
 export const TOUCHPOINT_KEYS = touchpointKey.members.map((member) => member.value) as TouchpointKey[]
 export const SIGNAL_DOMAINS = signalDomain.members.map((member) => member.value) as SignalDomain[]
@@ -249,6 +258,8 @@ export const OPEN_ALERT_STATUSES: AlertStatus[] = ['open', 'assigned', 'in_progr
 
 export const ATTENDANCE_FLOOR = 85
 export const ATTENDANCE_MIN_CLASSES = 10
+export const ATTENDANCE_HIGH_BELOW = 80
+export const ATTENDANCE_CRITICAL_BELOW = 70
 export const ESCALATES_TO: Record<StaffLayer, StaffLayer | null> = {
   officer: 'director',
   director: 'vc',
@@ -499,6 +510,10 @@ export const LOG_CATEGORY_UNIT: Record<LogCategory, SupportUnit> = {
  */
 export const NO_NOTE_CATEGORIES: LogCategory[] = ['clinic_visit', 'counselling_session', 'chaplaincy_session']
 
+export function keepsNote(category: LogCategory) {
+  return !NO_NOTE_CATEGORIES.includes(category)
+}
+
 /**
  * Categories whose text is sensitive personal data. Queries never return the
  * text. The only way to read it is an audited reveal by the owning unit or
@@ -526,6 +541,15 @@ export const ALERT_STATUS_LABELS: Record<AlertStatus, string> = {
   assigned: 'Assigned',
   in_progress: 'In progress',
   resolved: 'Resolved',
+}
+
+export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
+  sign_in: 'Signed in',
+  raise_concern: 'Raised a concern',
+  reveal_restricted: 'Read a restricted record',
+  import_attendance: 'Imported attendance',
+  housing_issue: 'Logged a housing issue',
+  housing_issue_status: 'Moved a housing issue',
 }
 
 export const STAFF_LAYER_LABELS: Record<StaffLayer, string> = {

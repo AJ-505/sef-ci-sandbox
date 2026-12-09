@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
+import { ConvexError } from "convex/values";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -451,5 +452,64 @@ describe("reclassifying a source", () => {
 
 		const response = await t.run(async (ctx) => ctx.db.get(responseId));
 		expect(response?.status).toBe("ignored");
+	});
+});
+
+describe("a serious answer", () => {
+	async function issueSource(t: Awaited<ReturnType<typeof setup>>["t"]) {
+		const alerts = await t.run(async (ctx) => ctx.db.query("alerts").collect());
+		return alerts.map((alert) => ({ source: alert.source, severity: alert.severity }));
+	}
+
+	it("names its source on the issue when it arrives by webhook", async () => {
+		const { t, sourceId } = await setup();
+		await t.mutation(internal.ingest.ingestOne, {
+			sourceId,
+			trigger: "webhook",
+			response: {
+				externalId: "wh-serious",
+				submittedAt: Date.now(),
+				responderEmail: "student@test.ng",
+				answers: [{ question: "How are you?", answer: "I have had a panic attack every night." }],
+			},
+		});
+		expect(await issueSource(t)).toEqual([{ source: "Test Source", severity: "high" }]);
+	});
+
+	it("names its source on the issue when a person links it", async () => {
+		const { t, token, studentId, addResponse } = await setup();
+		const responseId = await addResponse({ status: "needs_review", risk: "wellbeing", severity: "high" });
+		await t.mutation(api.dataSources.linkResponse, { token, responseId, studentId });
+		expect(await issueSource(t)).toEqual([{ source: "Test Source", severity: "high" }]);
+	});
+});
+
+describe("a sync", () => {
+	it("tells the person why it failed and closes the run", async () => {
+		const { t, token, sourceId } = await setup();
+		const failure = await t
+			.action(api.forms.sync, { token, sourceId })
+			.catch((error: unknown) => error);
+		expect(failure).toBeInstanceOf(ConvexError);
+		expect((failure as ConvexError<string>).data).toBe(
+			"This source has no form chosen yet. Pick a Microsoft Form first.",
+		);
+		const runs = await t.run(async (ctx) => ctx.db.query("ingestionRuns").collect());
+		expect(runs.map((run) => run.status)).toEqual(["error"]);
+		expect((await t.run(async (ctx) => ctx.db.get(sourceId)))?.status).toBe("error");
+	});
+
+	it("counts what a demo form brought in", async () => {
+		const { t, token } = await setup();
+		const sourceId = await t.action(api.forms.connectDemo, {
+			token,
+			templateKey: "wellbeing-pulse",
+			count: 12,
+			seed: 7,
+		});
+		const runs = await t.run(async (ctx) => ctx.db.query("ingestionRuns").collect());
+		const run = runs.find((each) => each.sourceId === sourceId);
+		expect(run).toMatchObject({ status: "complete", fetched: 12 });
+		expect((run?.inserted ?? 0) + (run?.skipped ?? 0)).toBe(12);
 	});
 });

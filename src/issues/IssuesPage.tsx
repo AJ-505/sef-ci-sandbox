@@ -1,7 +1,6 @@
 import type { Severity } from "@convex/constants";
-import { SEVERITIES, UNIT_LABELS } from "@convex/constants";
+import { SEVERITIES, SEVERITY_LABELS, UNIT_LABELS } from "@convex/constants";
 import { MagnifyingGlass } from "@phosphor-icons/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
 import {
@@ -13,8 +12,8 @@ import {
 	Select,
 } from "@/design-system/ui";
 import { formatDate } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { useActor, useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 import {
 	DESK_LABELS,
@@ -22,8 +21,8 @@ import {
 	holderText,
 	type Issue,
 	isLate,
+	isOnMyDesk,
 	minuteNow,
-	SEVERITY_WORDS,
 	type Viewer,
 } from "./parts";
 
@@ -59,10 +58,7 @@ function viewLabel(view: View, actor: Viewer) {
 }
 
 function matches(issue: Issue, view: View, actor: Viewer, now: number) {
-	if (view === "mine")
-		return actor.layer === "officer"
-			? issue.staffId === actor._id
-			: issue.layer === actor.layer;
+	if (view === "mine") return isOnMyDesk(actor, issue);
 	if (view === "late") return isLate(issue, now);
 	if (view === "vc" || view === "director" || view === "officer")
 		return issue.layer === view;
@@ -77,10 +73,8 @@ export function IssuesPage() {
 	const query = useDeferredValue(text.trim().toLowerCase());
 	const now = minuteNow();
 
-	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
-	const { data: solved } = useSuspenseQuery(
-		convexQuery(api.issues.recentlyResolved, {}),
-	);
+	const { data: open } = useStaffQuery(api.issues.open, {});
+	const { data: solved } = useStaffQuery(api.issues.recentlyResolved, {});
 
 	const pool = view === "solved" ? solved : open;
 	const rows = pool.filter(
@@ -161,7 +155,7 @@ export function IssuesPage() {
 							{ value: "all", label: "Any level" },
 							...SEVERITIES.map((each) => ({
 								value: each,
-								label: SEVERITY_WORDS[each],
+								label: SEVERITY_LABELS[each],
 							})),
 						]}
 					/>

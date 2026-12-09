@@ -1,9 +1,11 @@
+import type { Id } from "@convex/_generated/dataModel";
 import { SignIn, SignOut, UserCircle } from "@phosphor-icons/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, cx } from "@/design-system/ui";
+import { errorText } from "@/lib/errors";
 import { api, convexQuery } from "@/lib/queries";
-import { signInAs } from "@/lib/session";
+import { useSignIn } from "@/lib/session";
 
 const LAYER_COPY: Record<
 	"vc" | "director" | "officer",
@@ -31,14 +33,15 @@ export function SignInPage() {
 	);
 	const [busy, setBusy] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const signIn = useSignIn();
 
-	async function choose(staffId: string) {
+	async function choose(staffId: Id<"staff">) {
 		setBusy(staffId);
 		setError(null);
 		try {
-			await signInAs(staffId);
+			await signIn(staffId);
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : "Sign in failed.");
+			setError(errorText(cause));
 		} finally {
 			setBusy(null);
 		}

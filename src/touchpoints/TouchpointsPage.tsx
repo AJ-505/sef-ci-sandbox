@@ -1,22 +1,16 @@
 import { DOMAIN_LABELS, TOUCHPOINT_LABELS } from "@convex/constants";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { MetricCard } from "@/design-system/metrics";
 import { Badge, Panel, PanelBody } from "@/design-system/ui";
 import { formatCompact, relativeTime } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
+import { api } from "@/lib/queries";
 import { DOMAIN_COLOR_VAR, TOUCHPOINT_GROUP } from "@/lib/risk";
-import { useActor } from "@/lib/session";
+import { useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 export function TouchpointsPage() {
-	const { token } = useActor();
-	const { data: stats } = useSuspenseQuery(
-		convexQuery(api.analytics.touchpointStats, { token }),
-	);
-	const { data: overview } = useSuspenseQuery(
-		convexQuery(api.analytics.overview, { token }),
-	);
+	const { data: stats } = useStaffQuery(api.analytics.touchpointStats, {});
+	const { data: overview } = useStaffQuery(api.analytics.overview, {});
 
 	const totalSignals = stats.reduce((sum, row) => sum + row.count, 0);
 	const activeCount = stats.filter((row) => row.active).length;

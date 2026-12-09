@@ -1,20 +1,16 @@
 import { v } from 'convex/values'
-import { query } from './_generated/server'
+import { staffQuery } from './access'
 import type { QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { mayReveal, redactDetail, requireActor } from './auth'
+import { allOpen } from './issues'
+import { readableSignals } from './privacy'
+import { isSerious, worseSeverity } from './severity'
 import { electionInProgress, electionPhase } from './states'
-import { supportUnit, touchpointKey, RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUPPORT_UNITS, TOUCHPOINT_KEYS } from './constants'
+import { RISK_TYPES, SEVERITIES, SIGNAL_DOMAINS, SUPPORT_UNITS, TOUCHPOINT_KEYS, supportUnit, touchpointKey } from './constants'
+import type { Severity } from './constants'
 
 const DAY = 86_400_000
-const LEVEL_ORDER = ['low', 'medium', 'high', 'critical'] as const
-type Level = (typeof LEVEL_ORDER)[number]
 
-const OPEN_ALERT_STATUSES = ['open', 'assigned', 'in_progress'] as const
-
-function maxLevel(current: Level, next: Level): Level {
-  return LEVEL_ORDER.indexOf(next) > LEVEL_ORDER.indexOf(current) ? next : current
-}
 
 function monthKey(timestamp: number): string {
   const date = new Date(timestamp)
@@ -39,49 +35,29 @@ function newestFirst<T extends { _id: string }>(when: (row: T) => number) {
   }
 }
 
-/**
- * Every alert still on someone's desk. Reading it status by status keeps Convex
- * inside the index, so a resolved backlog never gets read at all.
- */
-async function openAlerts(ctx: QueryCtx): Promise<Doc<'alerts'>[]> {
-  const rows: Doc<'alerts'>[] = []
-  for (const status of OPEN_ALERT_STATUSES) {
-    const page = await ctx.db
-      .query('alerts')
-      .withIndex('by_status_and_resolved_at', (q) => q.eq('status', status))
-      .collect()
-    rows.push(...page)
-  }
-  return rows
-}
-
-async function riskByStudent(ctx: { db: any }): Promise<Map<Id<'students'>, Level>> {
+async function riskByStudent(ctx: QueryCtx): Promise<Map<Id<'students'>, Severity>> {
   const indicators = await ctx.db
     .query('riskIndicators')
-    .withIndex('by_active', (q: any) => q.eq('active', true))
+    .withIndex('by_active', (q) => q.eq('active', true))
     .collect()
-  const map = new Map<Id<'students'>, Level>()
+  const map = new Map<Id<'students'>, Severity>()
   for (const indicator of indicators) {
     const current = map.get(indicator.studentId) ?? 'low'
-    map.set(indicator.studentId, maxLevel(current, indicator.level))
+    map.set(indicator.studentId, worseSeverity(current, indicator.level))
   }
   return map
 }
 
-export const overview = query({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
-    await requireActor(ctx, token)
+export const overview = staffQuery({
+  args: {},
+  handler: async (ctx) => {
     const now = Date.now()
     const students = await ctx.db.query('students').collect()
-    const alerts = await openAlerts(ctx)
+    const alerts = await allOpen(ctx)
     const actions = await ctx.db.query('supportActions').collect()
     const risk = await riskByStudent(ctx)
 
-    const atRisk = students.filter((student) => {
-      const level = risk.get(student._id)
-      return level === 'high' || level === 'critical'
-    })
+    const atRisk = students.filter((student) => isSerious(risk.get(student._id)))
     const critical = students.filter((student) => risk.get(student._id) === 'critical')
 
     const criticalAlerts = alerts.filter((alert) => alert.severity === 'critical')
@@ -132,12 +108,11 @@ export const overview = query({
   },
 })
 
-export const schoolBreakdown = query({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
-    await requireActor(ctx, token)
+export const schoolBreakdown = staffQuery({
+  args: {},
+  handler: async (ctx) => {
     const students = await ctx.db.query('students').collect()
-    const alerts = await openAlerts(ctx)
+    const alerts = await allOpen(ctx)
     const risk = await riskByStudent(ctx)
 
     const alertsByStudent = new Map<Id<'students'>, number>()
@@ -154,10 +129,7 @@ export const schoolBreakdown = query({
 
     return [...bySchool.entries()]
       .map(([school, members]) => {
-        const atRisk = members.filter((student) => {
-          const level = risk.get(student._id)
-          return level === 'high' || level === 'critical'
-        }).length
+        const atRisk = members.filter((student) => isSerious(risk.get(student._id))).length
         const openAlerts = members.reduce((sum, student) => sum + (alertsByStudent.get(student._id) ?? 0), 0)
         return {
           school,
@@ -172,10 +144,9 @@ export const schoolBreakdown = query({
   },
 })
 
-export const touchpointStats = query({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
-    await requireActor(ctx, token)
+export const touchpointStats = staffQuery({
+  args: {},
+  handler: async (ctx) => {
     const now = Date.now()
     return Promise.all(
       TOUCHPOINT_KEYS.map(async (source) => {
@@ -186,7 +157,7 @@ export const touchpointStats = query({
         let negative = 0
         let lastAt = 0
         for (const signal of signals) {
-          if (signal.severity === 'high' || signal.severity === 'critical') negative += 1
+          if (isSerious(signal.severity)) negative += 1
           if (signal.occurredAt > lastAt) lastAt = signal.occurredAt
         }
         return {
@@ -201,10 +172,9 @@ export const touchpointStats = query({
   },
 })
 
-export const signalTrend = query({
-  args: { token: v.string(), months: v.optional(v.number()) },
-  handler: async (ctx, { token, months }) => {
-    await requireActor(ctx, token)
+export const signalTrend = staffQuery({
+  args: { months: v.optional(v.number()) },
+  handler: async (ctx, { months }) => {
     const span = months ?? 12
     const now = Date.now()
     const buckets = new Map<string, Record<string, number>>()
@@ -243,10 +213,9 @@ export const signalTrend = query({
   },
 })
 
-export const riskDistribution = query({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
-    await requireActor(ctx, token)
+export const riskDistribution = staffQuery({
+  args: {},
+  handler: async (ctx) => {
     return Promise.all(
       RISK_TYPES.map(async (type) => {
         const rows = await ctx.db
@@ -267,10 +236,9 @@ export const riskDistribution = query({
   },
 })
 
-export const alertFeed = query({
-  args: { token: v.string(), limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
-  handler: async (ctx, { token, limit, unit, status }) => {
-    await requireActor(ctx, token)
+export const alertFeed = staffQuery({
+  args: { limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
+  handler: async (ctx, { limit, unit, status }) => {
     const page = limit ?? 40
     let alerts: Doc<'alerts'>[]
     if (status) {
@@ -330,10 +298,9 @@ export const alertFeed = query({
   },
 })
 
-export const supportActionFeed = query({
-  args: { token: v.string(), limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
-  handler: async (ctx, { token, limit, unit, status }) => {
-    await requireActor(ctx, token)
+export const supportActionFeed = staffQuery({
+  args: { limit: v.optional(v.number()), unit: v.optional(supportUnit), status: v.optional(v.string()) },
+  handler: async (ctx, { limit, unit, status }) => {
     const page = limit ?? 60
     let actions: Doc<'supportActions'>[]
     if (status) {
@@ -370,10 +337,9 @@ export const supportActionFeed = query({
   },
 })
 
-export const supportPipeline = query({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
-    await requireActor(ctx, token)
+export const supportPipeline = staffQuery({
+  args: {},
+  handler: async (ctx) => {
     return Promise.all(
       SUPPORT_UNITS.map(async (unit) => {
         const actions = await ctx.db.query('supportActions').withIndex('by_unit', (q) => q.eq('unit', unit)).collect()
@@ -390,22 +356,21 @@ export const supportPipeline = query({
   },
 })
 
-export const topRiskStudents = query({
-  args: { token: v.string(), limit: v.optional(v.number()) },
-  handler: async (ctx, { token, limit }) => {
-    await requireActor(ctx, token)
+export const topRiskStudents = staffQuery({
+  args: { limit: v.optional(v.number()) },
+  handler: async (ctx, { limit }) => {
     const students = await ctx.db.query('students').collect()
     const indicators = await ctx.db
       .query('riskIndicators')
       .withIndex('by_active', (q) => q.eq('active', true))
       .collect()
-    const alerts = await openAlerts(ctx)
+    const alerts = await allOpen(ctx)
 
-    const scoreByStudent = new Map<Id<'students'>, { score: number; level: Level; count: number }>()
+    const scoreByStudent = new Map<Id<'students'>, { score: number; level: Severity; count: number }>()
     for (const indicator of indicators) {
-      const entry = scoreByStudent.get(indicator.studentId) ?? { score: 0, level: 'low' as Level, count: 0 }
+      const entry = scoreByStudent.get(indicator.studentId) ?? { score: 0, level: 'low' as Severity, count: 0 }
       entry.score = Math.max(entry.score, indicator.score)
-      entry.level = maxLevel(entry.level, indicator.level)
+      entry.level = worseSeverity(entry.level, indicator.level)
       entry.count += 1
       scoreByStudent.set(indicator.studentId, entry)
     }
@@ -427,7 +392,7 @@ export const topRiskStudents = query({
           yearOfStudy: student.yearOfStudy,
           gpa: student.gpa,
           status: student.status,
-          riskLevel: entry?.level ?? ('low' as Level),
+          riskLevel: entry?.level ?? ('low' as Severity),
           riskScore: entry?.score ?? 0,
           indicatorCount: entry?.count ?? 0,
           openAlerts: openAlertsByStudent.get(student._id) ?? 0,
@@ -439,16 +404,14 @@ export const topRiskStudents = query({
   },
 })
 
-export const studentDirectory = query({
+export const studentDirectory = staffQuery({
   args: {
-    token: v.string(),
     search: v.optional(v.string()),
     school: v.optional(v.string()),
     status: v.optional(v.string()),
     riskLevel: v.optional(v.string()),
   },
-  handler: async (ctx, { token, search, school, status, riskLevel }) => {
-    await requireActor(ctx, token)
+  handler: async (ctx, { search, school, status, riskLevel }) => {
     let students: Doc<'students'>[]
     if (school) {
       students = await ctx.db.query('students').withIndex('by_school', (q) => q.eq('school', school)).collect()
@@ -491,16 +454,15 @@ export const studentDirectory = query({
         gpa: student.gpa,
         residence: student.residence,
         onFinancialAid: student.onFinancialAid,
-        riskLevel: risk.get(student._id) ?? ('low' as Level),
+        riskLevel: risk.get(student._id) ?? ('low' as Severity),
       }))
       .sort((a, b) => a.fullName.localeCompare(b.fullName))
   },
 })
 
-export const facets = query({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
-    await requireActor(ctx, token)
+export const facets = staffQuery({
+  args: {},
+  handler: async (ctx) => {
     const students = await ctx.db.query('students').collect()
     return {
       schools: [...new Set(students.map((student) => student.school))].sort(),
@@ -511,10 +473,10 @@ export const facets = query({
   },
 })
 
-export const studentProfile = query({
-  args: { token: v.string(), studentId: v.id('students') },
-  handler: async (ctx, { token, studentId }) => {
-    const actor = await requireActor(ctx, token)
+export const studentProfile = staffQuery({
+  args: { studentId: v.id('students') },
+  handler: async (ctx, { studentId }) => {
+    const { actor } = ctx
     const student = await ctx.db.get(studentId)
     if (!student) return null
 
@@ -532,17 +494,7 @@ export const studentProfile = query({
       domainCounts[signal.domain] = (domainCounts[signal.domain] ?? 0) + 1
     }
 
-    const visibleSignals = await Promise.all(
-      signals.map(async (signal) => {
-        const kept = redactDetail(signal.detail, signal.visibility)
-        let revealable = false
-        if (kept.redacted && signal.logId) {
-          const log = await ctx.db.get(signal.logId)
-          if (log) revealable = mayReveal(actor, log.unit)
-        }
-        return { ...signal, detail: kept.detail, redacted: kept.redacted, revealable }
-      }),
-    )
+    const visibleSignals = await readableSignals(ctx, actor, signals)
 
     return {
       student,
@@ -552,8 +504,8 @@ export const studentProfile = query({
       actions,
       domainCounts,
       touchpoints: [...new Set(signals.map((signal) => signal.source))],
-      riskLevel: indicators.reduce<Level>(
-        (acc, indicator) => (indicator.active ? maxLevel(acc, indicator.level) : acc),
+      riskLevel: indicators.reduce<Severity>(
+        (acc, indicator) => (indicator.active ? worseSeverity(acc, indicator.level) : acc),
         'low',
       ),
     }
@@ -568,8 +520,8 @@ const THIRTY_DAYS = 30 * 86_400_000
  * seen. This is the difference between a page that displays activity and a
  * source that produces the record.
  */
-export const touchpointCoverage = query({
-  args: { token: v.string(), sources: v.array(touchpointKey) },
+export const touchpointCoverage = staffQuery({
+  args: { sources: v.array(touchpointKey) },
   returns: v.array(
     v.object({
       source: touchpointKey,
@@ -579,8 +531,7 @@ export const touchpointCoverage = query({
       lastAt: v.union(v.number(), v.null()),
     }),
   ),
-  handler: async (ctx, { token, sources }) => {
-    await requireActor(ctx, token)
+  handler: async (ctx, { sources }) => {
     const cutoff = Date.now() - THIRTY_DAYS
     const rows = []
     for (const source of sources) {
@@ -603,10 +554,9 @@ export const touchpointCoverage = query({
   },
 })
 
-export const directorySummary = query({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
-    await requireActor(ctx, token)
+export const directorySummary = staffQuery({
+  args: {},
+  handler: async (ctx) => {
     const students = await ctx.db.query('students').collect()
     const risk = await riskByStudent(ctx)
     const counts = { low: 0, medium: 0, high: 0, critical: 0 }
@@ -618,10 +568,10 @@ export const directorySummary = query({
   },
 })
 
-export const touchpointDetail = query({
-  args: { token: v.string(), source: touchpointKey, limit: v.optional(v.number()) },
-  handler: async (ctx, { token, source, limit }) => {
-    const actor = await requireActor(ctx, token)
+export const touchpointDetail = staffQuery({
+  args: { source: touchpointKey, limit: v.optional(v.number()) },
+  handler: async (ctx, { source, limit }) => {
+    const { actor } = ctx
     const recent = await ctx.db
       .query('signals')
       .withIndex('by_source_occurred', (q) => q.eq('source', source))
@@ -638,24 +588,11 @@ export const touchpointDetail = query({
     for (const signal of recent) counts[signal.severity] += 1
     return {
       source,
-      recent: await Promise.all(
-        recent.map(async (signal) => {
-          const kept = redactDetail(signal.detail, signal.visibility)
-          let revealable = false
-          if (kept.redacted && signal.logId) {
-            const log = await ctx.db.get(signal.logId)
-            if (log) revealable = mayReveal(actor, log.unit)
-          }
-          return {
-            ...signal,
-            detail: kept.detail,
-            redacted: kept.redacted,
-            revealable,
-            studentName: students.get(signal.studentId)?.fullName ?? 'Unknown',
-            studentNumber: students.get(signal.studentId)?.studentNumber ?? '',
-          }
-        }),
-      ),
+      recent: (await readableSignals(ctx, actor, recent)).map((signal) => ({
+        ...signal,
+        studentName: students.get(signal.studentId)?.fullName ?? 'Unknown',
+        studentNumber: students.get(signal.studentId)?.studentNumber ?? '',
+      })),
       counts,
     }
   },

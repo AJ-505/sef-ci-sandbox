@@ -1,4 +1,5 @@
 import type { MappedField, RiskType, Severity, SignalDomain } from './constants'
+import { isSerious, rankSeverity, worseSeverity } from './severity'
 
 export interface RawAnswer {
   question: string
@@ -45,16 +46,6 @@ export interface Identity {
 export interface ClassifyContext {
   sourceName: string
   defaultDomain: SignalDomain
-}
-
-const SEVERITY_RANK: Record<Severity, number> = { low: 0, medium: 1, high: 2, critical: 3 }
-
-export function rankSeverity(severity: Severity): number {
-  return SEVERITY_RANK[severity]
-}
-
-export function worseSeverity(a: Severity, b: Severity): Severity {
-  return SEVERITY_RANK[b] > SEVERITY_RANK[a] ? b : a
 }
 
 function normalize(text: string): string {
@@ -350,7 +341,7 @@ export function classify(answers: RawAnswer[], mapping: FieldMapping[], context:
     const text = normalize(answer.answer)
     return matchedTerms.some((term) => text.includes(normalize(term)))
   })
-  const serious = severity === 'high' || severity === 'critical'
+  const serious = isSerious(severity)
   const detail =
     matchedTerms.length > 0 && trigger
       ? `Wrote in the ${context.sourceName} form: "${trigger.answer.trim()}"`

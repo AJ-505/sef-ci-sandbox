@@ -1,4 +1,5 @@
-import type { ElectionStatus } from "@convex/constants";
+import type { Id } from "@convex/_generated/dataModel";
+import type { ClubCategory } from "@convex/constants";
 import {
 	CLUB_CATEGORIES,
 	CLUB_CATEGORY_LABELS,
@@ -13,8 +14,8 @@ import {
 	MapPin,
 	Users,
 } from "@phosphor-icons/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { FunctionReturnType } from "convex/server";
 import { Suspense, useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
 import {
@@ -35,7 +36,8 @@ import {
 	formatPercent,
 	formatShortDate,
 } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
+import { api } from "@/lib/queries";
+import { useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const ANY = "all";
@@ -43,64 +45,26 @@ const ANY = "all";
 const DETAIL_SKELETON_ROWS = ["one", "two", "three", "four"];
 const CLUB_SKELETON_CARDS = ["one", "two", "three", "four", "five", "six"];
 
-interface ElectionSummary {
-	_id: string;
-	title: string;
-	academicYear: string;
-	phase: ElectionStatus;
-	eligibleVoters: number;
-	ballotsCast: number;
-	votingOpensAt: number;
-	candidateCount: number;
-	inProgress: boolean;
-}
-
-interface CandidateRow {
-	_id: string;
-	studentId: string;
-	position: string;
-	votes: number;
-	approved: boolean;
-	studentName: string;
-	studentNumber: string;
-}
-
-interface ClubSummary {
-	_id: string;
-	name: string;
-	category: string;
-	email: string;
-	description: string;
-	memberCount: number;
-}
-
-interface EventSummary {
-	_id: string;
-	title: string;
-	type: string;
-	host: string;
-	location: string;
-	startsAt: number;
-	capacity: number;
-	registered: number;
-	fillRate: number;
-}
+type ElectionSummary = FunctionReturnType<
+	typeof api.studentLife.elections
+>[number];
+type CandidateRow = NonNullable<
+	FunctionReturnType<typeof api.studentLife.electionDetail>
+>["candidates"][number];
+type EventSummary = FunctionReturnType<typeof api.studentLife.events>[number];
 
 export function StudentLifeHubPage() {
-	const { data: summary } = useSuspenseQuery(
-		convexQuery(api.studentLife.hubSummary, {}),
-	);
-	const { data: elections } = useSuspenseQuery(
-		convexQuery(api.studentLife.elections, {}),
-	);
-	const { data: events } = useSuspenseQuery(
-		convexQuery(api.studentLife.events, {}),
-	);
-	const [selectedId, setSelectedId] = useState<string | null>(null);
-	const [category, setCategory] = useState(ANY);
+	const { data: summary } = useStaffQuery(api.studentLife.hubSummary, {});
+	const { data: elections } = useStaffQuery(api.studentLife.elections, {});
+	const { data: events } = useStaffQuery(api.studentLife.events, {});
+	const [selectedId, setSelectedId] = useState<Id<"elections"> | null>(null);
+	const [category, setCategory] = useState<ClubCategory | typeof ANY>(ANY);
 
 	const activeId = selectedId ?? elections[0]?._id ?? null;
-	const categoryOptions = [
+	const categoryOptions: Array<{
+		value: ClubCategory | typeof ANY;
+		label: string;
+	}> = [
 		{ value: ANY, label: "All categories" },
 		...CLUB_CATEGORIES.map((value) => ({
 			value,
@@ -169,7 +133,7 @@ export function StudentLifeHubPage() {
 							/>
 						) : (
 							<ul className="flex flex-col gap-2.5">
-								{elections.map((election: ElectionSummary) => (
+								{elections.map((election) => (
 									<ElectionRow
 										key={election._id}
 										election={election}
@@ -236,7 +200,7 @@ function ElectionRow({
 }: {
 	election: ElectionSummary;
 	active: boolean;
-	onSelect: (id: string) => void;
+	onSelect: (id: Id<"elections">) => void;
 }) {
 	const turnout = election.eligibleVoters
 		? election.ballotsCast / election.eligibleVoters
@@ -288,12 +252,10 @@ function ElectionRow({
 	);
 }
 
-function ElectionDetailPanel({ electionId }: { electionId: string }) {
-	const { data: detail } = useSuspenseQuery(
-		convexQuery(api.studentLife.electionDetail, {
-			electionId: electionId as never,
-		}),
-	);
+function ElectionDetailPanel({ electionId }: { electionId: Id<"elections"> }) {
+	const { data: detail } = useStaffQuery(api.studentLife.electionDetail, {
+		electionId,
+	});
 	if (!detail) {
 		return (
 			<Panel>
@@ -307,7 +269,7 @@ function ElectionDetailPanel({ electionId }: { electionId: string }) {
 		);
 	}
 
-	const candidates = (detail.candidates ?? []) as CandidateRow[];
+	const candidates: CandidateRow[] = detail.candidates;
 
 	return (
 		<Panel>
@@ -339,7 +301,7 @@ function ElectionDetailPanel({ electionId }: { electionId: string }) {
 										className="border-b border-border last:border-0 hover:bg-panel-muted"
 									>
 										<td className="px-3 py-2.5 text-ink-soft">
-											{COUNCIL_POSITION_LABELS[candidate.position as never]}
+											{COUNCIL_POSITION_LABELS[candidate.position]}
 										</td>
 										<td className="px-3 py-2.5">
 											<Link
@@ -377,12 +339,10 @@ function ElectionDetailPanel({ electionId }: { electionId: string }) {
 	);
 }
 
-function ClubList({ category }: { category: string }) {
-	const { data: clubs } = useSuspenseQuery(
-		convexQuery(api.studentLife.clubs, {
-			category: category === ANY ? undefined : (category as never),
-		}),
-	);
+function ClubList({ category }: { category: ClubCategory | typeof ANY }) {
+	const { data: clubs } = useStaffQuery(api.studentLife.clubs, {
+		category: category === ANY ? undefined : category,
+	});
 
 	if (clubs.length === 0) {
 		return (
@@ -395,14 +355,14 @@ function ClubList({ category }: { category: string }) {
 
 	return (
 		<div className="grid grid-cols-1 items-start gap-3 pt-1 sm:grid-cols-2 xl:grid-cols-3">
-			{clubs.map((club: ClubSummary) => (
+			{clubs.map((club) => (
 				<div
 					key={club._id}
 					className="flex flex-col gap-2 rounded-md border border-border p-3"
 				>
 					<div className="flex items-start justify-between gap-2">
 						<span className="text-sm font-medium text-ink">{club.name}</span>
-						<Badge>{CLUB_CATEGORY_LABELS[club.category as never]}</Badge>
+						<Badge>{CLUB_CATEGORY_LABELS[club.category]}</Badge>
 					</div>
 					<p className="line-clamp-2 text-xs text-muted">{club.description}</p>
 					<div className="mt-auto flex items-center justify-between gap-2 text-[11px] text-muted">
@@ -440,7 +400,7 @@ function EventList({ events }: { events: EventSummary[] }) {
 							<span className="text-sm font-medium text-ink">
 								{event.title}
 							</span>
-							<Badge>{EVENT_TYPE_LABELS[event.type as never]}</Badge>
+							<Badge>{EVENT_TYPE_LABELS[event.type]}</Badge>
 						</div>
 						<p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
 							{event.host}

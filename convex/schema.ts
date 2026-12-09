@@ -3,6 +3,7 @@ import { v } from 'convex/values'
 import {
   actionStatus,
   alertStatus,
+  auditAction,
   clubCategory,
   councilPosition,
   eventType,
@@ -439,23 +440,6 @@ export default defineSchema({
     .index('by_recorded_at', ['recordedAt'])
     .index('by_batch', ['batchId']),
 
-  watchRules: defineTable({
-    code: v.string(),
-    name: v.string(),
-    description: v.string(),
-    question: v.string(),
-    risk: riskType,
-    unit: supportUnit,
-    threshold: v.number(),
-    enabled: v.boolean(),
-    builtIn: v.boolean(),
-    raised: v.number(),
-    lastRaisedAt: v.optional(v.number()),
-    lastRunAt: v.optional(v.number()),
-  })
-    .index('by_enabled', ['enabled'])
-    .index('by_code', ['code']),
-
   notifications: defineTable({
     staffId: v.id('staff'),
     kind: notificationKind,
@@ -470,7 +454,7 @@ export default defineSchema({
   auditLog: defineTable({
     at: v.number(),
     actorId: v.optional(v.id('staff')),
-    action: v.string(),
+    action: auditAction,
     subject: v.string(),
     subjectId: v.optional(v.string()),
     studentId: v.optional(v.id('students')),

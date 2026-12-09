@@ -4,8 +4,7 @@ import { internalMutation, internalQuery } from './_generated/server'
 import type { MutationCtx } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
 import { classify, resolveIdentity } from './classification'
-import { upsertIndicator } from './indicators'
-import { raiseIssue } from './issues'
+import { publishAnswer } from './findings'
 import { applySourceEvent } from './sourceState'
 import { ingestionRunStatus } from './constants'
 import type { ClassifyContext, FieldMapping, RawAnswer } from './classification'
@@ -116,30 +115,8 @@ async function publishResponses(
 
     if (!student) continue
 
-    await ctx.db.insert('signals', {
-      studentId: student._id,
-      source: source.touchpoint,
-      domain: classification.domain,
-      title: classification.title,
-      detail: classification.detail,
-      value: classification.value,
-      severity: classification.severity,
-      occurredAt: item.submittedAt,
-      dataSourceId: source._id,
-    })
+    await publishAnswer(ctx, source, student._id, { ...classification, submittedAt: item.submittedAt })
     stats.signals += 1
-
-    if (classification.risk && classification.severity !== 'low') {
-      const indicatorId = await upsertIndicator(ctx, student._id, classification.risk, classification.severity, classification.detail, item.submittedAt)
-      await raiseIssue(ctx, {
-        studentId: student._id,
-        indicatorId,
-        type: classification.risk,
-        severity: classification.severity,
-        summary: classification.detail,
-        at: item.submittedAt,
-      })
-    }
   }
 
   await ctx.db.patch(source._id, {

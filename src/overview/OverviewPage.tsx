@@ -1,5 +1,4 @@
 import { ArrowRight } from "@phosphor-icons/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { DomainLegend, SignalTrendChart } from "@/design-system/charts";
 import { MetricCard } from "@/design-system/metrics";
@@ -15,32 +14,24 @@ import {
 	type Issue,
 	IssueLine,
 	isLate,
+	isOnMyDesk,
 	minuteNow,
-	type Viewer,
 } from "@/issues/parts";
 import { formatNumber } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { firstName, useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { firstName, useActor, useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const WEEK = 7 * 86_400_000;
 const LIST_SIZE = 6;
 
-function isMine(issue: Issue, actor: Viewer) {
-	return actor.layer === "officer"
-		? issue.staffId === actor._id
-		: issue.layer === actor.layer;
-}
-
 export function OverviewPage() {
 	const { actor } = useActor();
-	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
-	const { data: solved } = useSuspenseQuery(
-		convexQuery(api.issues.recentlyResolved, {}),
-	);
+	const { data: open } = useStaffQuery(api.issues.open, {});
+	const { data: solved } = useStaffQuery(api.issues.recentlyResolved, {});
 	const now = minuteNow();
 
-	const mine = open.filter((issue) => isMine(issue, actor));
+	const mine = open.filter((issue) => isOnMyDesk(actor, issue));
 	const late = open.filter((issue) => isLate(issue, now));
 	const withVc = open.filter((issue) => issue.layer === "vc");
 	const solvedThisWeek = solved.filter(
@@ -227,10 +218,9 @@ function WhereIssuesAre({ open }: { open: Array<Issue> }) {
 }
 
 function RaisedLately() {
-	const { token } = useActor();
-	const { data: trend } = useSuspenseQuery(
-		convexQuery(api.analytics.signalTrend, { token, months: 6 }),
-	);
+	const { data: trend } = useStaffQuery(api.analytics.signalTrend, {
+		months: 6,
+	});
 
 	return (
 		<Panel>

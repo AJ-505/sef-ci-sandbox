@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import type { MutationCtx } from './_generated/server'
 import { internalMutation } from './_generated/server'
-import { notifyOffice } from './auth'
+import { notifyOffice } from './inbox'
 import { applySourceEvent } from './sourceState'
 
 const DAY = 86_400_000

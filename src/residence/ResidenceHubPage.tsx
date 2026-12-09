@@ -10,8 +10,7 @@ import {
 	HUB_DESCRIPTIONS,
 } from "@convex/constants";
 import { HOUSING_ISSUE_TRANSITIONS } from "@convex/states";
-import { useConvexMutation } from "@convex-dev/react-query";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Suspense, useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
@@ -35,8 +34,8 @@ import {
 	formatPercent,
 	relativeTime,
 } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { useStaffMutation, useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const ANY = "all";
@@ -80,15 +79,9 @@ type ResidentRow = {
 };
 
 export function ResidenceHubPage() {
-	const { data: summary } = useSuspenseQuery(
-		convexQuery(api.residence.hubSummary, {}),
-	);
-	const { data: hostels } = useSuspenseQuery(
-		convexQuery(api.residence.hostels, {}),
-	);
-	const { data: residents } = useSuspenseQuery(
-		convexQuery(api.residence.residents, {}),
-	);
+	const { data: summary } = useStaffQuery(api.residence.hubSummary, {});
+	const { data: hostels } = useStaffQuery(api.residence.hostels, {});
+	const { data: residents } = useStaffQuery(api.residence.residents, {});
 
 	return (
 		<>
@@ -221,7 +214,6 @@ function HostelGrid({ hostels }: { hostels: HostelRow[] }) {
 }
 
 function IssuesPanel() {
-	const { token } = useActor();
 	const [status, setStatus] = useState(ANY);
 	const [type, setType] = useState(ANY);
 
@@ -260,7 +252,6 @@ function IssuesPanel() {
 				</div>
 				<Suspense fallback={<IssueSkeleton />}>
 					<IssueFeed
-						token={token}
 						status={status === ANY ? undefined : (status as HousingIssueStatus)}
 						type={type === ANY ? undefined : (type as HousingIssueType)}
 					/>
@@ -281,17 +272,16 @@ function IssueSkeleton() {
 }
 
 function IssueFeed({
-	token,
 	status,
 	type,
 }: {
-	token: string;
 	status?: HousingIssueStatus;
 	type?: HousingIssueType;
 }) {
-	const { data: issues } = useSuspenseQuery(
-		convexQuery(api.residence.issues, { status, type }),
-	);
+	const { data: issues } = useStaffQuery(api.residence.issues, {
+		status,
+		type,
+	});
 
 	if (issues.length === 0) {
 		return (
@@ -351,7 +341,7 @@ function IssueFeed({
 								{relativeTime(issue.reportedAt)}
 							</td>
 							<td className="py-3">
-								<IssueActions issue={issue} token={token} />
+								<IssueActions issue={issue} />
 							</td>
 						</tr>
 					))}
@@ -365,9 +355,9 @@ function IssueFeed({
  * Only the moves the server allows are offered, and a closing note is
  * asked for before an issue is marked as solved.
  */
-function IssueActions({ issue, token }: { issue: IssueRow; token: string }) {
+function IssueActions({ issue }: { issue: IssueRow }) {
 	const setStatus = useMutation({
-		mutationFn: useConvexMutation(api.residence.setIssueStatus),
+		mutationFn: useStaffMutation(api.residence.setIssueStatus),
 	});
 	const [target, setTarget] = useState<HousingIssueStatus | null>(null);
 	const [note, setNote] = useState("");
@@ -417,7 +407,6 @@ function IssueActions({ issue, token }: { issue: IssueRow; token: string }) {
 							onClick={() =>
 								setStatus.mutate(
 									{
-										token,
 										issueId: issue._id,
 										status: target,
 										note: note.trim() || undefined,

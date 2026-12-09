@@ -1,3 +1,4 @@
+import { ConvexError } from 'convex/values'
 import type { Id } from './_generated/dataModel'
 import type { MutationCtx } from './_generated/server'
 import type { SourceStatus } from './constants'
@@ -19,7 +20,7 @@ export async function applySourceEvent(
 	patch: Record<string, unknown> = {},
 ): Promise<SourceStatus> {
 	const source = await ctx.db.get(sourceId)
-	if (!source) throw new Error('Data source not found')
+	if (!source) throw new ConvexError('Data source not found.')
 	const rule = SOURCE_EVENTS[event]
 	const status = rule.from.includes(source.status) ? rule.to : source.status
 	await ctx.db.patch(sourceId, { status, ...patch })

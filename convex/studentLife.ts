@@ -1,6 +1,6 @@
 import { v } from "convex/values";
+import { staffQuery } from "./access";
 import type { Doc, Id } from "./_generated/dataModel";
-import { query } from "./_generated/server";
 import { clubCategory } from "./constants";
 import { electionInProgress, electionPhase } from "./states";
 
@@ -24,7 +24,7 @@ function electionView(election: Doc<"elections">, now: number) {
 	};
 }
 
-export const hubSummary = query({
+export const hubSummary = staffQuery({
 	args: {},
 	handler: async (ctx) => {
 		const now = Date.now();
@@ -49,7 +49,7 @@ export const hubSummary = query({
 	},
 });
 
-export const elections = query({
+export const elections = staffQuery({
 	args: {},
 	handler: async (ctx) => {
 		const now = Date.now();
@@ -75,7 +75,7 @@ export const elections = query({
 	},
 });
 
-export const electionDetail = query({
+export const electionDetail = staffQuery({
 	args: { electionId: v.id("elections") },
 	handler: async (ctx, { electionId }) => {
 		const election = await ctx.db.get(electionId);
@@ -108,7 +108,7 @@ export const electionDetail = query({
 	},
 });
 
-export const clubs = query({
+export const clubs = staffQuery({
 	args: { category: v.optional(clubCategory) },
 	handler: async (ctx, { category }) => {
 		const rows = category
@@ -121,7 +121,7 @@ export const clubs = query({
 	},
 });
 
-export const events = query({
+export const events = staffQuery({
 	args: {},
 	handler: async (ctx) => {
 		const rows = await ctx.db

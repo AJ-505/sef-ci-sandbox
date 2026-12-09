@@ -14,7 +14,8 @@
     "lint": "biome lint",
     "check": "biome check",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "architecture": "node scripts/architecture.ts"
   },
   "dependencies": {
     "@convex-dev/react-query": "0.1.0",
@@ -30,6 +31,7 @@
     "@tanstack/react-router-ssr-query": "1.167.3",
     "@tanstack/react-start": "1.168.60",
     "convex": "^1.32.0",
+    "convex-helpers": "^0.1.139",
     "lucide-react": "^0.577.0",
     "nitro": "3.0.260903-beta",
     "react": "^19.2.0",

@@ -1,9 +1,5 @@
 import { inferField } from "@convex/classification";
-import type {
-	MappedField,
-	SignalDomain,
-	SourceProvider,
-} from "@convex/constants";
+import type { MappedField, SignalDomain } from "@convex/constants";
 import {
 	DOMAIN_LABELS,
 	MAPPED_FIELD_LABELS,
@@ -12,7 +8,6 @@ import {
 	SOURCE_STATUS_LABELS,
 	TOUCHPOINT_LABELS,
 } from "@convex/constants";
-import { useConvexAction, useConvexMutation } from "@convex-dev/react-query";
 import {
 	ArrowLeft,
 	ArrowsClockwise,
@@ -23,8 +18,9 @@ import {
 	MagnifyingGlass,
 	Warning,
 } from "@phosphor-icons/react";
-import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
+import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
 import {
@@ -36,33 +32,19 @@ import {
 	PanelHeader,
 	RiskBadge,
 } from "@/design-system/ui";
+import { useCopy } from "@/lib/clipboard";
 import { errorText } from "@/lib/errors";
 import { formatCompact, formatPercent, relativeTime } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
+import { api } from "@/lib/queries";
 import { DOMAIN_COLOR_VAR } from "@/lib/risk";
-import { useActor } from "@/lib/session";
+import {
+	useStaffAction,
+	useStaffMutation,
+	useStaffQuery,
+	useStaffQueryOptions,
+} from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
-
-interface RecentResponse {
-	_id: string;
-	externalId: string;
-	submittedAt: number;
-	responderName: string | null;
-	responderEmail: string | null;
-	studentNumber: string | null;
-	matchedStudentId: string | null;
-	matchedStudentName: string | null;
-	domain: SignalDomain;
-	severity: "low" | "medium" | "high" | "critical";
-	risk: string | null;
-	title: string;
-	detail: string;
-	status: "classified" | "needs_review" | "ignored";
-	method: string;
-	ruleName: string | null;
-	matchedTerms: string[];
-	answers: Array<{ question: string; answer: string }>;
-}
+import { webhookUrl } from "@/sources/webhook";
 
 const CONFIG_LABELS: Record<string, string> = {
 	tenantId: "Directory id",
@@ -75,47 +57,16 @@ const CONFIG_LABELS: Record<string, string> = {
 	tokenUrl: "Sign in address",
 };
 
-interface SourceDetail {
-	source: {
-		_id: string;
-		name: string;
-		provider: SourceProvider;
-		description: string;
-		touchpoint: keyof typeof TOUCHPOINT_LABELS;
-		defaultDomain: SignalDomain;
-		status: keyof typeof SOURCE_STATUS_LABELS;
-		config: Record<string, string | undefined>;
-		lastSyncedAt?: number;
-		lastError?: string;
-	};
-	stats: {
-		responses: number;
-		domain: Record<string, number>;
-		severity: Record<string, number>;
-		needsReview: number;
-		unmatched: number;
-		negative: number;
-	};
-	runs: Array<{
-		_id: string;
-		trigger: string;
-		status: string;
-		startedAt: number;
-		fetched: number;
-		inserted: number;
-		signals: number;
-		skipped: number;
-		error?: string;
-	}>;
-	recent: RecentResponse[];
-}
+type SourceDetail = NonNullable<
+	FunctionReturnType<typeof api.dataSources.detail>
+>;
+type RecentResponse = SourceDetail["recent"][number];
 
 export function SourceDetailPage() {
 	const { sourceId } = useParams({ from: "/sources/$sourceId" });
-	const { data } = useSuspenseQuery(
-		convexQuery(api.dataSources.detail, { sourceId: sourceId as never }),
-	);
-	const detail = data as SourceDetail | null;
+	const { data: detail } = useStaffQuery(api.dataSources.detail, {
+		sourceId,
+	});
 
 	if (!detail) {
 		return (
@@ -230,16 +181,15 @@ export function SourceDetailPage() {
 }
 
 function SourceActions({ source }: { source: SourceDetail["source"] }) {
-	const { token } = useActor();
-	const sync = useMutation({ mutationFn: useConvexAction(api.forms.sync) });
+	const sync = useMutation({ mutationFn: useStaffAction(api.forms.sync) });
 	const reprocess = useMutation({
-		mutationFn: useConvexMutation(api.dataSources.reprocess),
+		mutationFn: useStaffMutation(api.dataSources.reprocess),
 	});
 	const pause = useMutation({
-		mutationFn: useConvexMutation(api.dataSources.pauseSource),
+		mutationFn: useStaffMutation(api.dataSources.pauseSource),
 	});
 	const resume = useMutation({
-		mutationFn: useConvexMutation(api.dataSources.resumeSource),
+		mutationFn: useStaffMutation(api.dataSources.resumeSource),
 	});
 	const paused = source.status === "paused";
 
@@ -249,8 +199,7 @@ function SourceActions({ source }: { source: SourceDetail["source"] }) {
 				disabled={pause.isPending || resume.isPending}
 				onClick={() =>
 					(paused ? resume : pause).mutate({
-						token,
-						sourceId: source._id as never,
+						sourceId: source._id,
 					})
 				}
 			>
@@ -258,9 +207,7 @@ function SourceActions({ source }: { source: SourceDetail["source"] }) {
 				{paused ? "Resume" : "Pause"}
 			</Button>
 			<Button
-				onClick={() =>
-					reprocess.mutate({ token, sourceId: source._id as never })
-				}
+				onClick={() => reprocess.mutate({ sourceId: source._id })}
 				disabled={reprocess.isPending}
 			>
 				<ArrowsClockwise size={14} />
@@ -268,7 +215,7 @@ function SourceActions({ source }: { source: SourceDetail["source"] }) {
 			</Button>
 			<Button
 				variant="primary"
-				onClick={() => sync.mutate({ token, sourceId: source._id as never })}
+				onClick={() => sync.mutate({ sourceId: source._id })}
 				disabled={sync.isPending || paused}
 				title={
 					paused
@@ -370,7 +317,7 @@ function ConnectionPanel({
 	recent: RecentResponse[];
 }) {
 	const { data: office } = useQuery(
-		convexQuery(api.forms.officeConnection, {}),
+		useStaffQueryOptions(api.forms.officeConnection, {}),
 	);
 	const questions = new Map<string, MappedField>();
 	for (const response of recent) {
@@ -447,10 +394,8 @@ function ConnectionPanel({
 }
 
 function WebhookPanel({ source }: { source: SourceDetail["source"] }) {
-	const [copied, setCopied] = useState<string | null>(null);
-	const siteUrl =
-		(import.meta.env.VITE_CONVEX_SITE_URL as string | undefined) ?? "";
-	const webhookUrl = `${siteUrl}/ingest/ms-forms?source=${source._id}`;
+	const { copied, copy } = useCopy();
+	const address = webhookUrl(source._id);
 	const secret = source.config.webhookSecret ?? "";
 	const example = JSON.stringify(
 		{
@@ -465,16 +410,6 @@ function WebhookPanel({ source }: { source: SourceDetail["source"] }) {
 		2,
 	);
 
-	async function copy(value: string, key: string) {
-		try {
-			await navigator.clipboard.writeText(value);
-			setCopied(key);
-			setTimeout(() => setCopied(null), 1500);
-		} catch {
-			setCopied(null);
-		}
-	}
-
 	return (
 		<Panel>
 			<PanelHeader
@@ -486,8 +421,8 @@ function WebhookPanel({ source }: { source: SourceDetail["source"] }) {
 					<p className="text-[11px] font-medium tracking-wide text-muted uppercase">
 						POST URL
 					</p>
-					<code className="break-all text-xs text-ink-soft">{webhookUrl}</code>
-					<Button className="w-fit" onClick={() => copy(webhookUrl, "url")}>
+					<code className="break-all text-xs text-ink-soft">{address}</code>
+					<Button className="w-fit" onClick={() => copy(address, "url")}>
 						<Copy size={14} />
 						{copied === "url" ? "Copied" : "Copy URL"}
 					</Button>
@@ -540,17 +475,16 @@ function ReviewQueue({ responses }: { responses: RecentResponse[] }) {
 }
 
 function ReviewRow({ response }: { response: RecentResponse }) {
-	const { token } = useActor();
 	const link = useMutation({
-		mutationFn: useConvexMutation(api.dataSources.linkResponse),
+		mutationFn: useStaffMutation(api.dataSources.linkResponse),
 	});
 	const ignore = useMutation({
-		mutationFn: useConvexMutation(api.dataSources.ignoreResponse),
+		mutationFn: useStaffMutation(api.dataSources.ignoreResponse),
 	});
 	const [search, setSearch] = useState(response.studentNumber ?? "");
 	const [open, setOpen] = useState(false);
 	const { data: matches } = useQuery({
-		...convexQuery(api.dataSources.studentSearch, { search }),
+		...useStaffQueryOptions(api.dataSources.studentSearch, { search }),
 		enabled: open && search.trim().length >= 2,
 	});
 
@@ -596,9 +530,8 @@ function ReviewRow({ response }: { response: RecentResponse }) {
 								type="button"
 								onClick={() =>
 									link.mutate({
-										token,
-										responseId: response._id as never,
-										studentId: student._id as never,
+										responseId: response._id,
+										studentId: student._id,
 									})
 								}
 								className="flex items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-panel-muted"
@@ -615,9 +548,7 @@ function ReviewRow({ response }: { response: RecentResponse }) {
 				<div className="flex justify-end">
 					<Button
 						variant="ghost"
-						onClick={() =>
-							ignore.mutate({ token, responseId: response._id as never })
-						}
+						onClick={() => ignore.mutate({ responseId: response._id })}
 					>
 						<EyeSlash size={13} />
 						Ignore

@@ -4,7 +4,7 @@ import {
 	STUDENT_STATUSES,
 } from "@convex/constants";
 import { MagnifyingGlass } from "@phosphor-icons/react";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
@@ -18,20 +18,15 @@ import {
 	Skeleton,
 } from "@/design-system/ui";
 import { formatDecimal } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { useStaffQuery, useStaffQueryOptions } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 const ANY = "all";
 
 export function StudentDirectoryPage() {
-	const { token } = useActor();
-	const { data: facets } = useSuspenseQuery(
-		convexQuery(api.analytics.facets, { token }),
-	);
-	const { data: summary } = useSuspenseQuery(
-		convexQuery(api.analytics.directorySummary, { token }),
-	);
+	const { data: facets } = useStaffQuery(api.analytics.facets, {});
+	const { data: summary } = useStaffQuery(api.analytics.directorySummary, {});
 	const { school: schoolParam } = useSearch({ from: "/students/" });
 
 	const [search, setSearch] = useState("");
@@ -50,7 +45,7 @@ export function StudentDirectoryPage() {
 	);
 
 	const { data: students, isPending } = useQuery(
-		convexQuery(api.analytics.studentDirectory, { ...filters, token }),
+		useStaffQueryOptions(api.analytics.studentDirectory, { ...filters }),
 	);
 
 	const schoolOptions = [

@@ -13,7 +13,6 @@ import {
 	TOUCHPOINT_LABELS,
 } from "@convex/constants";
 import { DEMO_TEMPLATES } from "@convex/demoForms";
-import { useConvexAction, useConvexMutation } from "@convex-dev/react-query";
 import {
 	ArrowsClockwise,
 	CheckCircle,
@@ -25,8 +24,9 @@ import {
 	Plus,
 	X,
 } from "@phosphor-icons/react";
-import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { FunctionReturnType } from "convex/server";
 import { useEffect, useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
 import {
@@ -39,10 +39,18 @@ import {
 	PanelHeader,
 	Select,
 } from "@/design-system/ui";
+import { useCopy } from "@/lib/clipboard";
 import { formatCompact, formatPercent, relativeTime } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import {
+	useActor,
+	useStaffAction,
+	useStaffMutation,
+	useStaffQuery,
+	useStaffQueryOptions,
+} from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
+import { webhookUrl } from "@/sources/webhook";
 
 const PROVIDER_ICON: Record<
 	SourceProvider,
@@ -59,12 +67,8 @@ const PROVIDER_ICON: Record<
 };
 
 export function SourcesPage() {
-	const { data: summary } = useSuspenseQuery(
-		convexQuery(api.dataSources.summary, {}),
-	);
-	const { data: sources } = useSuspenseQuery(
-		convexQuery(api.dataSources.list, {}),
-	);
+	const { data: summary } = useStaffQuery(api.dataSources.summary, {});
+	const { data: sources } = useStaffQuery(api.dataSources.list, {});
 	const [showConnect, setShowConnect] = useState(false);
 
 	return (
@@ -133,26 +137,12 @@ export function SourcesPage() {
 	);
 }
 
-interface SourceRow {
-	_id: string;
-	name: string;
-	provider: SourceProvider;
-	description: string;
-	touchpoint: TouchpointKey;
-	defaultDomain: SignalDomain;
-	status: keyof typeof SOURCE_STATUS_LABELS;
-	responseCount: number;
-	signalCount: number;
-	lastSyncedAt?: number;
-	config: { formTitle?: string; formUrl?: string; formId?: string };
-}
-
-interface SourceStats {
-	responses: number;
-	negative: number;
-	needsReview: number;
-	unmatched: number;
-}
+type SourceRow = FunctionReturnType<
+	typeof api.dataSources.list
+>[number]["source"];
+type SourceStats = FunctionReturnType<
+	typeof api.dataSources.list
+>[number]["stats"];
 
 function SourceCard({
 	source,
@@ -287,7 +277,7 @@ const PROVIDER_ORDER: SourceProvider[] = [
 ];
 
 function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
-	const { token, actor } = useActor();
+	const { actor } = useActor();
 	const [provider, setProvider] = useState<SourceProvider>("microsoft_forms");
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
@@ -295,16 +285,15 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 		useState<TouchpointKey>("student_affairs");
 	const [defaultDomain, setDefaultDomain] = useState<SignalDomain>("support");
 	const [form, setForm] = useState<{ id: string; title: string } | null>(null);
-	const [created, setCreated] = useState<{
-		id: string;
-		webhookSecret: string | null;
-	} | null>(null);
+	const [created, setCreated] = useState<FunctionReturnType<
+		typeof api.dataSources.create
+	> | null>(null);
 
 	const create = useMutation({
-		mutationFn: useConvexMutation(api.dataSources.create),
+		mutationFn: useStaffMutation(api.dataSources.create),
 	});
 	const connectDemo = useMutation({
-		mutationFn: useConvexAction(api.forms.connectDemo),
+		mutationFn: useStaffAction(api.forms.connectDemo),
 	});
 
 	const canSubmit =
@@ -315,7 +304,6 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 		if (!canSubmit) return;
 		create.mutate(
 			{
-				token,
 				name: name.trim(),
 				provider,
 				description:
@@ -455,7 +443,7 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 								variant="outline"
 								disabled={connectDemo.isPending}
 								onClick={() =>
-									connectDemo.mutate({ token, templateKey: template.key })
+									connectDemo.mutate({ templateKey: template.key })
 								}
 							>
 								<CloudArrowDown size={14} />
@@ -487,12 +475,7 @@ function ConnectSourcePanel({ onClose }: { onClose: () => void }) {
 	);
 }
 
-interface OfficeConnection {
-	configured: boolean;
-	ownerLabel?: string;
-	secretRef: string;
-	secretPresent: boolean;
-}
+type OfficeConnection = FunctionReturnType<typeof api.forms.officeConnection>;
 
 function MicrosoftFormsPick({
 	canSetUp,
@@ -503,8 +486,9 @@ function MicrosoftFormsPick({
 	value: { id: string; title: string } | null;
 	onChange: (picked: { id: string; title: string }) => void;
 }) {
-	const { data } = useQuery(convexQuery(api.forms.officeConnection, {}));
-	const connection = data as OfficeConnection | undefined;
+	const { data: connection } = useQuery(
+		useStaffQueryOptions(api.forms.officeConnection, {}),
+	);
 
 	if (!connection) {
 		return (
@@ -536,9 +520,8 @@ function FormsOfficeSetup({
 	canSetUp: boolean;
 	connection: OfficeConnection;
 }) {
-	const { token } = useActor();
 	const save = useMutation({
-		mutationFn: useConvexMutation(api.forms.saveOfficeConnection),
+		mutationFn: useStaffMutation(api.forms.saveOfficeConnection),
 	});
 	const [open, setOpen] = useState(false);
 	const [tenantId, setTenantId] = useState("");
@@ -546,7 +529,7 @@ function FormsOfficeSetup({
 	const [ownerId, setOwnerId] = useState("");
 	const [ownerLabel, setOwnerLabel] = useState("Student Affairs forms account");
 	const [ownerType, setOwnerType] = useState<"user" | "group">("user");
-	const [copied, setCopied] = useState(false);
+	const { copied, copy } = useCopy();
 
 	const canSave =
 		tenantId.trim().length > 0 &&
@@ -638,18 +621,7 @@ function FormsOfficeSetup({
 						<code className="break-all text-[11px] text-ink-soft">
 							{envCommand}
 						</code>
-						<Button
-							className="w-fit"
-							onClick={async () => {
-								try {
-									await navigator.clipboard.writeText(envCommand);
-									setCopied(true);
-									setTimeout(() => setCopied(false), 1500);
-								} catch {
-									setCopied(false);
-								}
-							}}
-						>
+						<Button className="w-fit" onClick={() => copy(envCommand)}>
 							<Copy size={14} />
 							{copied ? "Copied" : "Copy the command"}
 						</Button>
@@ -661,7 +633,6 @@ function FormsOfficeSetup({
 							disabled={!canSave || save.isPending}
 							onClick={() =>
 								save.mutate({
-									token,
 									tenantId: tenantId.trim(),
 									clientId: clientId.trim(),
 									ownerType,
@@ -693,16 +664,15 @@ function FormChooser({
 	value: { id: string; title: string } | null;
 	onChange: (picked: { id: string; title: string }) => void;
 }) {
-	const { token } = useActor();
 	const load = useMutation({
-		mutationFn: useConvexAction(api.forms.availableForms),
+		mutationFn: useStaffAction(api.forms.availableForms),
 	});
 	const { mutate } = load;
 	const [manual, setManual] = useState(false);
 
 	useEffect(() => {
-		mutate({ token });
-	}, [mutate, token]);
+		mutate({});
+	}, [mutate]);
 
 	const result = load.data as
 		| {
@@ -738,7 +708,7 @@ function FormChooser({
 					variant="ghost"
 					className="shrink-0"
 					disabled={load.isPending}
-					onClick={() => mutate({ token })}
+					onClick={() => mutate({})}
 				>
 					<ArrowsClockwise size={14} />
 					{load.isPending ? "Reading" : "Refresh"}
@@ -805,25 +775,13 @@ function CreatedPanel({
 	provider,
 	onClose,
 }: {
-	created: { id: string; webhookSecret: string | null };
+	created: FunctionReturnType<typeof api.dataSources.create>;
 	provider: SourceProvider;
 	onClose: () => void;
 }) {
-	const [copied, setCopied] = useState<string | null>(null);
-	const siteUrl =
-		(import.meta.env.VITE_CONVEX_SITE_URL as string | undefined) ?? "";
-	const webhookUrl = `${siteUrl}/ingest/ms-forms?source=${created.id}`;
+	const { copied, copy } = useCopy();
+	const address = webhookUrl(created.id);
 	const secret = created.webhookSecret ?? "";
-
-	async function copy(value: string, key: string) {
-		try {
-			await navigator.clipboard.writeText(value);
-			setCopied(key);
-			setTimeout(() => setCopied(null), 1500);
-		} catch {
-			setCopied(null);
-		}
-	}
 
 	return (
 		<Panel>
@@ -847,9 +805,7 @@ function CreatedPanel({
 							<p className="text-[11px] font-medium tracking-wide text-muted uppercase">
 								Webhook URL for Power Automate
 							</p>
-							<code className="break-all text-xs text-ink-soft">
-								{webhookUrl}
-							</code>
+							<code className="break-all text-xs text-ink-soft">{address}</code>
 						</div>
 						<div className="flex flex-col gap-1">
 							<p className="text-[11px] font-medium tracking-wide text-muted uppercase">
@@ -860,7 +816,7 @@ function CreatedPanel({
 							</code>
 						</div>
 						<div className="flex flex-wrap gap-2">
-							<Button onClick={() => copy(webhookUrl, "url")}>
+							<Button onClick={() => copy(address, "url")}>
 								<Copy size={14} />
 								{copied === "url" ? "Copied" : "Copy URL"}
 							</Button>

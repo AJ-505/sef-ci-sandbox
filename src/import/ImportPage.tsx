@@ -1,10 +1,9 @@
-import { useConvexMutation } from "@convex-dev/react-query";
 import {
 	FileArrowUp,
 	UploadSimple,
 	WarningCircle,
 } from "@phosphor-icons/react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
 	Badge,
@@ -18,9 +17,9 @@ import {
 	Select,
 } from "@/design-system/ui";
 import { errorText } from "@/lib/errors";
-import { formatNumber, formatPercent } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { formatNumber, formatPercent, relativeTime } from "@/lib/format";
+import { api } from "@/lib/queries";
+import { useStaffMutation, useStaffQuery } from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 import { type ColumnMapping, NO_COLUMNS, previewIsCurrent } from "./mapping";
 
@@ -46,13 +45,8 @@ type Preview = {
 };
 
 export function ImportPage() {
-	const { token } = useActor();
-	const { data: rule } = useSuspenseQuery(
-		convexQuery(api.attendance.rules, {}),
-	);
-	const { data: periods } = useSuspenseQuery(
-		convexQuery(api.attendance.periods, {}),
-	);
+	const { data: rule } = useStaffQuery(api.attendance.rules, {});
+	const { data: imports } = useStaffQuery(api.attendance.recentImports, {});
 
 	const [csv, setCsv] = useState("");
 	const [fileName, setFileName] = useState<string | null>(null);
@@ -68,10 +62,10 @@ export function ImportPage() {
 	const headers = preview?.headers ?? guessHeaders(csv);
 
 	const runPreview = useMutation({
-		mutationFn: useConvexMutation(api.attendance.preview),
+		mutationFn: useStaffMutation(api.attendance.preview),
 	});
 	const commit = useMutation({
-		mutationFn: useConvexMutation(api.attendance.commit),
+		mutationFn: useStaffMutation(api.attendance.commit),
 	});
 
 	const canPreview =
@@ -138,7 +132,6 @@ export function ImportPage() {
 	async function doPreview() {
 		setResult(null);
 		const data = await runPreview.mutateAsync({
-			token,
 			csv,
 			studentNumberColumn: columns.numberColumn,
 			attendedColumn: columns.attendedColumn || undefined,
@@ -151,7 +144,6 @@ export function ImportPage() {
 
 	async function doCommit() {
 		const data = await commit.mutateAsync({
-			token,
 			csv,
 			period,
 			studentNumberColumn: columns.numberColumn,
@@ -378,23 +370,29 @@ export function ImportPage() {
 
 				<div className="flex flex-col gap-5">
 					<Panel>
-						<PanelHeader title="Periods already in" />
+						<PanelHeader title="Files already in" />
 						<PanelBody className="flex flex-col gap-3">
-							{periods.length === 0 ? (
+							{imports.length === 0 ? (
 								<EmptyState
 									title="Nothing imported yet"
 									description="The first export you save appears here."
 								/>
 							) : (
-								periods.map((item) => (
-									<div
-										key={item.period}
-										className="flex items-center justify-between text-sm"
-									>
-										<span className="text-ink-soft">{item.period}</span>
-										<Badge tone="neutral">
-											{formatNumber(item.students)} students
-										</Badge>
+								imports.map((item) => (
+									<div key={item.id} className="flex flex-col gap-0.5 text-sm">
+										<div className="flex items-center justify-between gap-3">
+											<span className="text-ink-soft">{item.fileName}</span>
+											<Badge tone="neutral">
+												{formatNumber(item.applied)} of{" "}
+												{formatNumber(item.rows)} rows
+											</Badge>
+										</div>
+										<span className="text-xs text-muted">
+											{relativeTime(item.at)}
+											{item.skipped > 0
+												? `. ${formatNumber(item.skipped)} did not match a student.`
+												: ""}
+										</span>
 									</div>
 								))
 							)}
@@ -404,16 +402,18 @@ export function ImportPage() {
 						<PanelHeader title="The rule" />
 						<PanelBody className="flex flex-col gap-2 text-xs text-muted">
 							<p>
-								Below {rule.floor}% of classes held, with at least{" "}
-								{rule.minClasses} classes recorded, opens a concern.
+								Below {rule.floor}% of classes held puts an attendance risk on
+								the student&apos;s record.
 							</p>
 							<p>
-								Under 80% is high. Under 70% is critical and goes straight to
-								the top of the Director&apos;s desk.
+								Under {rule.highBelow}% is high and opens an issue for the
+								Director&apos;s office. Under {rule.criticalBelow}% is critical
+								and goes to the top of that list.
 							</p>
 							<p className="text-ink-soft">
 								Fewer than {rule.minClasses} classes recorded is not enough to
-								judge, so the row is saved and no concern is raised.
+								judge, so the row is saved and no risk is recorded. A file that
+								gives only a percentage is judged on the percentage.
 							</p>
 						</PanelBody>
 					</Panel>

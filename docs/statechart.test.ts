@@ -20,6 +20,12 @@ import {
 } from "../convex/states";
 import page from "./statechart.html?raw";
 
+const files = import.meta.glob(["../convex/*.ts", "../src/**/*.{ts,tsx}"], {
+	eager: true,
+	query: "?raw",
+	import: "default",
+}) as Record<string, string>;
+
 type ChartNode = { id: string; value?: string; layer?: string; at: number[] };
 type ChartGroup = { id: string; members: string[] };
 type ChartEdge = {
@@ -31,6 +37,7 @@ type ChartEdge = {
 };
 type ChartRegion = {
 	id: string;
+	code?: string;
 	lane: string;
 	machine?: string;
 	nodes: ChartNode[];
@@ -180,5 +187,26 @@ describe("the state chart", () => {
 			.sort((a, b) => a.at[0] - b.at[0])
 			.map((n) => n.value);
 		expect(election).toEqual(ELECTION_STATUSES);
+	});
+});
+
+describe("each part of the chart", () => {
+	it("names code that still exists", () => {
+		const missing: string[] = [];
+		for (const region of chart.regions) {
+			let file = "";
+			for (const part of (region.code ?? "").split(" · ")) {
+				const [first, ...symbols] = part.split(" ");
+				if (/\.tsx?$/.test(first)) file = `../${first}`;
+				else symbols.unshift(first);
+				const text = files[file];
+				if (text === undefined) missing.push(`${region.id}: ${file}`);
+				for (const symbol of symbols) {
+					if (!text?.includes(symbol)) missing.push(`${region.id}: ${symbol} in ${file}`);
+				}
+			}
+		}
+		expect(chart.regions.length).toBeGreaterThan(15);
+		expect(missing).toEqual([]);
 	});
 });

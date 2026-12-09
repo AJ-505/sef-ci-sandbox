@@ -1,36 +1,49 @@
 import { ConvexError, v } from 'convex/values'
-import { mutation, query } from './_generated/server'
+import { staffMutation, staffQuery } from './access'
 import type { Id } from './_generated/dataModel'
 import type { MutationCtx } from './_generated/server'
 import { columnIndex, normaliseStudentNumber, parseCsv, readCount, readPercent } from './csv'
-import { ATTENDANCE_FLOOR, ATTENDANCE_MIN_CLASSES } from './constants'
-import { audit, notifyOffice, requireActor } from './auth'
-import { upsertIndicator } from './indicators'
-import { raiseIssue } from './issues'
+import { ATTENDANCE_CRITICAL_BELOW, ATTENDANCE_FLOOR, ATTENDANCE_HIGH_BELOW, ATTENDANCE_MIN_CLASSES } from './constants'
+import type { Severity } from './constants'
+import { audit } from './audit'
+import { notifyOffice } from './inbox'
+import { recordFinding } from './findings'
 
 const MAX_ROWS = 4000
 
-export const rules = query({
+export const rules = staffQuery({
   args: {},
-  returns: v.object({ floor: v.number(), minClasses: v.number() }),
-  handler: async () => ({ floor: ATTENDANCE_FLOOR, minClasses: ATTENDANCE_MIN_CLASSES }),
+  returns: v.object({ floor: v.number(), minClasses: v.number(), highBelow: v.number(), criticalBelow: v.number() }),
+  handler: async () => ({
+    floor: ATTENDANCE_FLOOR,
+    minClasses: ATTENDANCE_MIN_CLASSES,
+    highBelow: ATTENDANCE_HIGH_BELOW,
+    criticalBelow: ATTENDANCE_CRITICAL_BELOW,
+  }),
 })
 
-export const periods = query({
+export const recentImports = staffQuery({
   args: {},
-  returns: v.array(v.object({ period: v.string(), students: v.number(), at: v.number() })),
+  returns: v.array(
+    v.object({
+      id: v.id('importBatches'),
+      fileName: v.string(),
+      rows: v.number(),
+      applied: v.number(),
+      skipped: v.number(),
+      at: v.number(),
+    }),
+  ),
   handler: async (ctx) => {
-    const rows = await ctx.db.query('attendance').take(4000)
-    const byPeriod = new Map<string, { students: number; at: number }>()
-    for (const row of rows) {
-      const current = byPeriod.get(row.period) ?? { students: 0, at: 0 }
-      current.students += 1
-      current.at = Math.max(current.at, row.recordedAt)
-      byPeriod.set(row.period, current)
-    }
-    return [...byPeriod.entries()]
-      .map(([period, value]) => ({ period, students: value.students, at: value.at }))
-      .sort((a, b) => b.at - a.at)
+    const batches = await ctx.db.query('importBatches').withIndex('by_started_at').order('desc').take(8)
+    return batches.map((batch) => ({
+      id: batch._id,
+      fileName: batch.fileName,
+      rows: batch.rows,
+      applied: batch.applied,
+      skipped: batch.skipped,
+      at: batch.startedAt,
+    }))
   },
 })
 
@@ -45,6 +58,21 @@ const matchedRow = v.object({
 })
 
 type Mapping = { studentNumber: string; attended: string; total: string; percentage: string }
+
+type Reading = { attended: number; total: number; percentage: number }
+
+export function attendanceLevel(row: Reading): Severity | null {
+  if (row.percentage >= ATTENDANCE_FLOOR) return null
+  if (row.total > 0 && row.total < ATTENDANCE_MIN_CLASSES) return null
+  if (row.percentage < ATTENDANCE_CRITICAL_BELOW) return 'critical'
+  if (row.percentage < ATTENDANCE_HIGH_BELOW) return 'high'
+  return 'medium'
+}
+
+function attendanceSummary(row: Reading, period: string) {
+  if (row.total === 0) return `Attended ${row.percentage}% of classes in ${period}.`
+  return `Attended ${row.attended} of ${row.total} classes in ${period} (${row.percentage}%).`
+}
 
 type Prepared = {
   rows: Array<{
@@ -107,7 +135,6 @@ async function prepare(ctx: MutationCtx, csv: string, mapping: Mapping) {
     }
     if (attended === null || attended < 0) attended = 0
     if (total === null || total < 0) total = 0
-    if (total === 0 && percentage !== null) total = 0
 
     prepared.push({
       studentId: student._id,
@@ -122,9 +149,8 @@ async function prepare(ctx: MutationCtx, csv: string, mapping: Mapping) {
   return { rows: prepared, unmatched, totalRows: table.rows.length }
 }
 
-export const preview = mutation({
+export const preview = staffMutation({
   args: {
-    token: v.string(),
     csv: v.string(),
     studentNumberColumn: v.string(),
     attendedColumn: v.optional(v.string()),
@@ -139,7 +165,6 @@ export const preview = mutation({
     belowFloor: v.number(),
   }),
   handler: async (ctx, args) => {
-    await requireActor(ctx, args.token)
     const table = parseCsv(args.csv)
     const prepared = await prepare(
       ctx,
@@ -151,7 +176,6 @@ export const preview = mutation({
         percentage: args.percentageColumn ?? '',
       },
     )
-    const floor = ATTENDANCE_FLOOR
     const matched = prepared.rows
       .map((row) => ({
         studentId: row.studentId,
@@ -160,7 +184,7 @@ export const preview = mutation({
         attended: row.attended,
         total: row.total,
         percentage: row.percentage,
-        belowFloor: row.percentage < floor,
+        belowFloor: attendanceLevel(row) !== null,
       }))
       .sort((a, b) => a.percentage - b.percentage)
     return {
@@ -173,9 +197,8 @@ export const preview = mutation({
   },
 })
 
-export const commit = mutation({
+export const commit = staffMutation({
   args: {
-    token: v.string(),
     csv: v.string(),
     period: v.string(),
     studentNumberColumn: v.string(),
@@ -191,7 +214,7 @@ export const commit = mutation({
     unmatched: v.number(),
   }),
   handler: async (ctx, args) => {
-    const actor = await requireActor(ctx, args.token)
+    const { actor } = ctx
     const period = args.period.trim()
     if (!period) throw new ConvexError('Name the period this export covers, for example 2026-1.')
 
@@ -236,17 +259,14 @@ export const commit = mutation({
         saved += 1
       }
 
-      if (row.percentage < ATTENDANCE_FLOOR && row.total >= ATTENDANCE_MIN_CLASSES) {
+      const level = attendanceLevel(row)
+      if (level) {
         below.push({ fullName: row.fullName, percentage: row.percentage })
-        const level = row.percentage < 70 ? 'critical' : row.percentage < 80 ? 'high' : 'medium'
-        const rationale = `Attended ${row.attended} of ${row.total} classes in ${period} (${row.percentage}%).`
-        const indicatorId = await upsertIndicator(ctx, row.studentId, 'attendance', level, rationale, Date.now())
-        const concern = await raiseIssue(ctx, {
+        const concern = await recordFinding(ctx, {
           studentId: row.studentId,
-          indicatorId,
           type: 'attendance',
           severity: level,
-          summary: rationale,
+          summary: attendanceSummary(row, period),
           at: Date.now(),
           raisedByStaffId: actor._id,
           raisedByNote: `SIMS attendance import for ${period}.`,

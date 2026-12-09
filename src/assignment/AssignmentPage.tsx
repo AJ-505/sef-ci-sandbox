@@ -1,7 +1,6 @@
 import type { Id } from "@convex/_generated/dataModel";
 import { UNIT_LABELS } from "@convex/constants";
-import { useConvexMutation } from "@convex-dev/react-query";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -22,14 +21,19 @@ import {
 	suggestedStaff,
 } from "@/issues/parts";
 import { errorText } from "@/lib/errors";
-import { api, convexQuery } from "@/lib/queries";
-import { type Staff, useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import {
+	type Staff,
+	useActor,
+	useStaffMutation,
+	useStaffQuery,
+} from "@/lib/session";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
 export function AssignmentPage() {
-	const { actor, token } = useActor();
-	const { data: open } = useSuspenseQuery(convexQuery(api.issues.open, {}));
-	const { data: staff } = useSuspenseQuery(convexQuery(api.issues.staff, {}));
+	const { actor } = useActor();
+	const { data: open } = useStaffQuery(api.issues.open, {});
+	const { data: staff } = useStaffQuery(api.issues.staff, {});
 	const now = minuteNow();
 
 	const waiting = open.filter(
@@ -70,7 +74,6 @@ export function AssignmentPage() {
 												key={issue._id}
 												issue={issue}
 												people={people}
-												token={token}
 												now={now}
 											/>
 										))}
@@ -89,19 +92,17 @@ export function AssignmentPage() {
 function WaitingRow({
 	issue,
 	people,
-	token,
 	now,
 }: {
 	issue: Issue;
 	people: Array<Staff>;
-	token: string;
 	now: number;
 }) {
 	const [staffId, setStaffId] = useState<string>(
 		suggestedStaff(issue, people)?._id ?? "",
 	);
 	const assign = useMutation({
-		mutationFn: useConvexMutation(api.issues.assign),
+		mutationFn: useStaffMutation(api.issues.assign),
 	});
 
 	return (
@@ -139,7 +140,6 @@ function WaitingRow({
 					onClick={() =>
 						assign.mutate({
 							alertId: issue._id,
-							token,
 							staffId: staffId as Id<"staff">,
 						})
 					}

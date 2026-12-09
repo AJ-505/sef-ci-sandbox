@@ -1,11 +1,12 @@
+import { AUDIT_ACTION_LABELS } from "@convex/constants";
 import { DownloadSimple, Printer } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { MetricCard } from "@/design-system/metrics";
 import { Badge, Button, Panel, PanelBody, Select } from "@/design-system/ui";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
-import { api, convexQuery } from "@/lib/queries";
-import { useActor } from "@/lib/session";
+import { api } from "@/lib/queries";
+import { useActor, useStaffQueryOptions } from "@/lib/session";
 import { officeMonthStart } from "@/lib/time";
 import { PageBody, PageHeader } from "@/shell/AppShell";
 
@@ -32,11 +33,11 @@ export function ReportsPage() {
 	const [period, setPeriod] = useState<Period>("month");
 	const range = useMemo(() => rangeOf(period, Date.now()), [period]);
 	const { data } = useQuery({
-		...convexQuery(api.reports.periodSummary, range),
+		...useStaffQueryOptions(api.reports.periodSummary, range),
 		placeholderData: keepPreviousData,
 	});
 	const { data: coverage } = useQuery({
-		...convexQuery(api.reports.coverage, range),
+		...useStaffQueryOptions(api.reports.coverage, range),
 		placeholderData: keepPreviousData,
 	});
 
@@ -303,20 +304,13 @@ function share(row: { enrolled: number; reached: number }) {
 	return row.enrolled ? row.reached / row.enrolled : 0;
 }
 
-const ACTION_WORDS: Record<string, string> = {
-	reveal_restricted: "Read a restricted record",
-	raise_concern: "Raised a concern",
-	sign_in: "Signed in",
-	import: "Imported a file",
-};
-
 function AuditTrail() {
-	const { actor, token } = useActor();
+	const { actor } = useActor();
 	const [onlyReveals, setOnlyReveals] = useState(false);
 	const { data: entries } = useQuery(
-		convexQuery(
+		useStaffQueryOptions(
 			api.audit.trail,
-			onlyReveals ? { token, action: "reveal_restricted" } : { token },
+			onlyReveals ? { action: "reveal_restricted" } : {},
 		),
 	);
 
@@ -325,7 +319,7 @@ function AuditTrail() {
 	return (
 		<div className="mt-8">
 			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h3 className="text-sm font-semibold text-ink">Who read what</h3>
+				<h3 className="text-sm font-semibold text-ink">What staff did</h3>
 				<Button
 					variant={onlyReveals ? "primary" : "outline"}
 					size="sm"
@@ -337,8 +331,9 @@ function AuditTrail() {
 				</Button>
 			</div>
 			<p className="mt-1 max-w-3xl text-xs text-muted">
-				Every restricted note that was opened, by whom, and the reason given.
-				Only this office sees this list.
+				Every step staff took on the record, newest first. A restricted read
+				shows who opened the note and the reason they gave. Only this office
+				sees this list.
 			</p>
 			{!entries || entries.length === 0 ? (
 				<p className="mt-3 text-sm text-muted">Nothing on the trail yet.</p>
@@ -349,9 +344,7 @@ function AuditTrail() {
 							<span className="w-32 shrink-0 text-[11px] text-faint">
 								{formatDate(entry.at)}
 							</span>
-							<Badge tone="outline">
-								{ACTION_WORDS[entry.action] ?? entry.action}
-							</Badge>
+							<Badge tone="outline">{AUDIT_ACTION_LABELS[entry.action]}</Badge>
 							<span className="min-w-0 flex-1 text-xs text-ink-soft">
 								{entry.detail}
 							</span>

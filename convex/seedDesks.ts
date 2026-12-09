@@ -1,4 +1,4 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx } from './_generated/server'
 import { internalMutation } from './_generated/server'
@@ -91,7 +91,7 @@ export const run = internalMutation({
     const staffIds = await upsertStaff(ctx)
     const members = await Promise.all(staffIds.map((id) => ctx.db.get(id)))
     const director = members.find((member) => member?.layer === 'director')
-    if (!director) throw new Error('Seed data needs a director.')
+    if (!director) throw new ConvexError('Seed data needs a director.')
 
     const officersByUnit = new Map<SupportUnit, Id<'staff'>[]>()
     for (const member of members) {

@@ -1,3 +1,4 @@
+import { ConvexError } from 'convex/values'
 import { internalAction, internalMutation } from './_generated/server'
 import { api, internal } from './_generated/api'
 import { DEFAULT_RULES } from './classification'
@@ -58,7 +59,7 @@ export const seedSources = internalAction({
     await ctx.runMutation(internal.seedSources.clearSources, {})
     await ctx.runMutation(internal.seedSources.insertRules, {})
     const token = await ctx.runMutation(internal.session.mintForSeed, { email: 'folake.adeyemi@pau.edu.ng' })
-    if (!token) throw new Error('Seed needs the Director of Student Affairs to exist first.')
+    if (!token) throw new ConvexError('Seed needs the Director of Student Affairs to exist first.')
     const created: string[] = []
     for (const template of DEMO_TEMPLATES) {
       const id = await ctx.runAction(api.forms.connectDemo, {
