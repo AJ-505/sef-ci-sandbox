@@ -1,4 +1,4 @@
-import { ConvexError } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import { internalAction, internalMutation } from './_generated/server'
 import { api, internal } from './_generated/api'
 import { DEFAULT_RULES } from './classification'
@@ -54,8 +54,8 @@ export const clearSources = internalMutation({
 })
 
 export const seedSources = internalAction({
-  args: {},
-  handler: async (ctx) => {
+  args: { responses: v.optional(v.number()) },
+  handler: async (ctx, { responses }) => {
     await ctx.runMutation(internal.seedSources.clearSources, {})
     await ctx.runMutation(internal.seedSources.insertRules, {})
     const token = await ctx.runMutation(internal.session.mintForSeed, { email: 'folake.adeyemi@pau.edu.ng' })
@@ -65,7 +65,7 @@ export const seedSources = internalAction({
       const id = await ctx.runAction(api.forms.connectDemo, {
         token,
         templateKey: template.key,
-        count: DEMO_COUNTS[template.key] ?? 50,
+        count: responses ?? DEMO_COUNTS[template.key] ?? 50,
       })
       created.push(id)
     }

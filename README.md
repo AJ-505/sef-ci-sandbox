@@ -45,6 +45,21 @@ The seed loads demo students, forms and the Student Affairs team list. Running
 it again replaces everything. A deployment with no team list shows a short
 setup message instead of an empty screen.
 
+`responses` sets how many answers each demo form gets. On a free Convex plan,
+keep the seed small so the screens stay within the data transfer limit:
+
+```bash
+npx convex run --prod seed:seed '{"count":20,"responses":4}'
+```
+
+## Deploy
+
+Vercel builds every push to `main`. The production build runs
+`scripts/vercel-build.sh`, which pushes the Convex functions with
+`CONVEX_DEPLOY_KEY` and then builds the app against that deployment. Preview
+builds only build the app. Vercel holds `CONVEX_DEPLOY_KEY`, `VITE_CONVEX_URL`
+and `VITE_CONVEX_SITE_URL`.
+
 ## Settings
 
 `.env.local` holds `CONVEX_DEPLOYMENT`, `VITE_CONVEX_URL` and

@@ -673,8 +673,8 @@ export const seedCandidates = internalMutation({
 })
 
 export const seed = internalAction({
-  args: { count: v.optional(v.number()), seed: v.optional(v.number()) },
-  handler: async (ctx, { count, seed }) => {
+  args: { count: v.optional(v.number()), responses: v.optional(v.number()), seed: v.optional(v.number()) },
+  handler: async (ctx, { count, responses, seed }) => {
     const total = count ?? 300
     const baseSeed = seed ?? 20261008
     await ctx.runMutation(internal.seed.clear, {})
@@ -688,7 +688,7 @@ export const seed = internalAction({
     }
     await ctx.runMutation(internal.seed.seedCandidates, { seed: baseSeed })
     await ctx.runMutation(internal.seedDesks.run, {})
-    await ctx.runAction(internal.seedSources.seedSources, {})
+    await ctx.runAction(internal.seedSources.seedSources, { responses })
     return { students: total }
   },
 })
