@@ -31,7 +31,7 @@ import {
 	useStaffMutation,
 	useStaffQuery,
 } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 import { SignalText } from "@/students/SignalText";
 import {
 	canAssignTo,

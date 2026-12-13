@@ -16,6 +16,7 @@ export const touchpointKey = v.union(
   v.literal('mentoring'),
   v.literal('museum_arts'),
   v.literal('feedback_surveys'),
+  v.literal('careers'),
 )
 
 export const signalDomain = v.union(
@@ -313,6 +314,7 @@ export const TOUCHPOINT_LABELS: Record<TouchpointKey, string> = {
   mentoring: 'Mentorship',
   museum_arts: 'Yemisi Shyllon Museum of Art',
   feedback_surveys: 'Student Feedback Surveys',
+  careers: 'Careers and Employability',
 }
 
 export const TOUCHPOINT_SHORT: Record<TouchpointKey, string> = {
@@ -330,6 +332,7 @@ export const TOUCHPOINT_SHORT: Record<TouchpointKey, string> = {
   mentoring: 'Mentorship',
   museum_arts: 'Museum',
   feedback_surveys: 'Surveys',
+  careers: 'Careers',
 }
 
 export const TOUCHPOINT_DESCRIPTIONS: Record<TouchpointKey, string> = {
@@ -347,6 +350,7 @@ export const TOUCHPOINT_DESCRIPTIONS: Record<TouchpointKey, string> = {
   mentoring: 'Mentor matching, one-to-one sessions and engagement flags.',
   museum_arts: 'Learning visits and programmes at the Yemisi Shyllon Museum of Art.',
   feedback_surveys: 'Institutional experience surveys and the wellbeing pulse.',
+  careers: 'Career guidance, CV reviews, SIWES and internship placements, employer events and graduate outcomes.',
 }
 
 export const TOUCHPOINT_HUB: Partial<Record<TouchpointKey, HubKey>> = {
@@ -460,7 +464,7 @@ export const LOG_CATEGORY_TOUCHPOINT: Record<LogCategory, TouchpointKey> = {
   work_study_shift: 'work_study',
   chaplaincy_session: 'chaplaincy',
   museum_visit: 'museum_arts',
-  career_guidance: 'student_affairs',
+  career_guidance: 'careers',
   conduct_note: 'student_affairs',
   attendance: 'sis',
   registration: 'sis',

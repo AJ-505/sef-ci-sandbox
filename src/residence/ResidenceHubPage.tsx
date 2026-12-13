@@ -36,7 +36,7 @@ import {
 } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { useStaffMutation, useStaffQuery } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 const ANY = "all";
 

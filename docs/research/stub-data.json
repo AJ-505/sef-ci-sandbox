@@ -1,0 +1,1300 @@
+{
+  "firstNames": [
+    {
+      "name": "Ayomide",
+      "gender": "male",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Temilade",
+      "gender": "female",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Adebayo",
+      "gender": "male",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Folasade",
+      "gender": "female",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Kehinde",
+      "gender": "female",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Babajide",
+      "gender": "male",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Omotola",
+      "gender": "female",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Damilola",
+      "gender": "female",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Ayodeji",
+      "gender": "male",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Funmilayo",
+      "gender": "female",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Chinedu",
+      "gender": "male",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Ngozi",
+      "gender": "female",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Ifeanyi",
+      "gender": "male",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Adaeze",
+      "gender": "female",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Chiamaka",
+      "gender": "female",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Obinna",
+      "gender": "male",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Nneka",
+      "gender": "female",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Uchenna",
+      "gender": "male",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Amarachi",
+      "gender": "female",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Chukwuemeka",
+      "gender": "male",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Aisha",
+      "gender": "female",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Musa",
+      "gender": "male",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Fatima",
+      "gender": "female",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Ibrahim",
+      "gender": "male",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Zainab",
+      "gender": "female",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Abdulrahman",
+      "gender": "male",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Hauwa",
+      "gender": "female",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Sani",
+      "gender": "male",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Maryam",
+      "gender": "female",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Yusuf",
+      "gender": "male",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Halima",
+      "gender": "female",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Bashir",
+      "gender": "male",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Eghosa",
+      "gender": "male",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Osasere",
+      "gender": "male",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Ivie",
+      "gender": "female",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Efosa",
+      "gender": "male",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Osayi",
+      "gender": "female",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Ese",
+      "gender": "female",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Aniekan",
+      "gender": "male",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Emem",
+      "gender": "female",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Iniobong",
+      "gender": "female",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Ubong",
+      "gender": "male",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Mfon",
+      "gender": "female",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Edidiong",
+      "gender": "female",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Tamuno",
+      "gender": "male",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Ebiere",
+      "gender": "female",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Preye",
+      "gender": "male",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Boma",
+      "gender": "male",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Tari",
+      "gender": "female",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Ayebaemi",
+      "gender": "female",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Grace",
+      "gender": "female",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Daniel",
+      "gender": "male",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Blessing",
+      "gender": "female",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Emmanuel",
+      "gender": "male",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Victory",
+      "gender": "female",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Michael",
+      "gender": "male",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Precious",
+      "gender": "female",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Samuel",
+      "gender": "male",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Deborah",
+      "gender": "female",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Joshua",
+      "gender": "male",
+      "ethnicGroup": "English"
+    }
+  ],
+  "lastNames": [
+    {
+      "name": "Adeyemi",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Ogunleye",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Adebayo",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Oladipo",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Ajayi",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Balogun",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Ojo",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Ogundipe",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Akinyemi",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Fashola",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Adebisi",
+      "ethnicGroup": "Yoruba"
+    },
+    {
+      "name": "Okonkwo",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Nwachukwu",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Eze",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Okafor",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Chukwu",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Nwosu",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Obi",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Anyanwu",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Uche",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Onyeka",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Okeke",
+      "ethnicGroup": "Igbo"
+    },
+    {
+      "name": "Abubakar",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Bello",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Usman",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Sani",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Musa",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Garba",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Lawal",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Ibrahim",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Shehu",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Danjuma",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Aliyu",
+      "ethnicGroup": "Hausa"
+    },
+    {
+      "name": "Eghobamien",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Omoregie",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Igbinedion",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Osagie",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Aigbe",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Obaseki",
+      "ethnicGroup": "Edo"
+    },
+    {
+      "name": "Etim",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Okon",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Bassey",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Effiong",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Udo",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Asuquo",
+      "ethnicGroup": "Efik"
+    },
+    {
+      "name": "Alagoa",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Brisibe",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Clark",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Owei",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Ikoli",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Agary",
+      "ethnicGroup": "Ijaw"
+    },
+    {
+      "name": "Johnson",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Williams",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Thomas",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "George",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Brown",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Peters",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Davies",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Roberts",
+      "ethnicGroup": "English"
+    },
+    {
+      "name": "Cole",
+      "ethnicGroup": "English"
+    }
+  ],
+  "clubs": [
+    {
+      "name": "Nigerian Economics Students Association (NESA), PAU Chapter",
+      "category": "academic",
+      "verified": true,
+      "source": "https://nesapau.wordpress.com/"
+    },
+    {
+      "name": "Investment and Finance Society",
+      "category": "academic",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Accounting Students Society",
+      "category": "academic",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Literary and Book Club",
+      "category": "academic",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Art Club",
+      "category": "arts",
+      "verified": true,
+      "source": "https://github.com/Pan-AtlanticUniversity/student-affairs-site/blob/HEAD/UI/src/components/club/cover.ts"
+    },
+    {
+      "name": "Film and Media Club",
+      "category": "arts",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Drama Society",
+      "category": "arts",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Music and Choir",
+      "category": "arts",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Entrepreneurship Club",
+      "category": "enterprise",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Business Pitch Society",
+      "category": "enterprise",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Community Service Project (CSP)",
+      "category": "service",
+      "verified": true,
+      "source": "https://github.com/Pan-AtlanticUniversity/student-affairs-site/blob/HEAD/UI/src/components/club/cover.ts"
+    },
+    {
+      "name": "Rotaract Club",
+      "category": "service",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Red Cross and First Aid Society",
+      "category": "service",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Green Campus Initiative",
+      "category": "service",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Tech Innovation Club",
+      "category": "technology",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Robotics and Automation Club",
+      "category": "technology",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Developers Club",
+      "category": "technology",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Debate and Public Speaking Society",
+      "category": "leadership",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Model United Nations",
+      "category": "leadership",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Women in Leadership Network",
+      "category": "leadership",
+      "verified": false,
+      "source": null
+    }
+  ],
+  "employers": [
+    {
+      "name": "Guaranty Trust Bank (GTBank)",
+      "sector": "banking"
+    },
+    {
+      "name": "Zenith Bank",
+      "sector": "banking"
+    },
+    {
+      "name": "First Bank of Nigeria",
+      "sector": "banking"
+    },
+    {
+      "name": "United Bank for Africa (UBA)",
+      "sector": "banking"
+    },
+    {
+      "name": "Access Bank",
+      "sector": "banking"
+    },
+    {
+      "name": "Sterling Bank",
+      "sector": "banking"
+    },
+    {
+      "name": "Stanbic IBTC",
+      "sector": "banking"
+    },
+    {
+      "name": "FCMB",
+      "sector": "banking"
+    },
+    {
+      "name": "Providus Bank",
+      "sector": "banking"
+    },
+    {
+      "name": "KPMG Nigeria",
+      "sector": "professional services"
+    },
+    {
+      "name": "PwC Nigeria",
+      "sector": "professional services"
+    },
+    {
+      "name": "EY Nigeria",
+      "sector": "professional services"
+    },
+    {
+      "name": "Deloitte Nigeria",
+      "sector": "professional services"
+    },
+    {
+      "name": "Accenture Nigeria",
+      "sector": "consulting"
+    },
+    {
+      "name": "Nestlé Nigeria",
+      "sector": "fmcg"
+    },
+    {
+      "name": "Unilever Nigeria",
+      "sector": "fmcg"
+    },
+    {
+      "name": "Nigerian Breweries",
+      "sector": "fmcg"
+    },
+    {
+      "name": "Guinness Nigeria",
+      "sector": "fmcg"
+    },
+    {
+      "name": "Flour Mills of Nigeria",
+      "sector": "fmcg"
+    },
+    {
+      "name": "Dangote Group",
+      "sector": "manufacturing"
+    },
+    {
+      "name": "MTN Nigeria",
+      "sector": "telecoms"
+    },
+    {
+      "name": "Airtel Nigeria",
+      "sector": "telecoms"
+    },
+    {
+      "name": "Flutterwave",
+      "sector": "technology"
+    },
+    {
+      "name": "Paystack",
+      "sector": "technology"
+    },
+    {
+      "name": "Interswitch",
+      "sector": "technology"
+    },
+    {
+      "name": "Andela",
+      "sector": "technology"
+    },
+    {
+      "name": "Shell Nigeria",
+      "sector": "energy"
+    },
+    {
+      "name": "TotalEnergies Nigeria",
+      "sector": "energy"
+    },
+    {
+      "name": "Seplat Energy",
+      "sector": "energy"
+    },
+    {
+      "name": "Julius Berger Nigeria",
+      "sector": "construction"
+    }
+  ],
+  "internshipRoles": [
+    {
+      "title": "Audit Intern",
+      "sector": "professional services",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Tax Intern",
+      "sector": "professional services",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Advisory Intern",
+      "sector": "consulting",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Financial Analyst Intern",
+      "sector": "banking",
+      "programme": "SIWES, 3 to 6 months"
+    },
+    {
+      "title": "Retail Banking Intern",
+      "sector": "banking",
+      "programme": "Vacation internship, 8 to 12 weeks"
+    },
+    {
+      "title": "Operations Intern",
+      "sector": "banking",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Brand Marketing Intern",
+      "sector": "fmcg",
+      "programme": "Vacation internship, 10 to 12 weeks"
+    },
+    {
+      "title": "Supply Chain Intern",
+      "sector": "fmcg",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Production Engineering Intern",
+      "sector": "manufacturing",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Quality Assurance Intern",
+      "sector": "manufacturing",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Network Operations Intern",
+      "sector": "telecoms",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Customer Experience Intern",
+      "sector": "telecoms",
+      "programme": "Vacation internship, 8 weeks"
+    },
+    {
+      "title": "Software Engineering Intern",
+      "sector": "technology",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Data Analyst Intern",
+      "sector": "technology",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Product Design Intern",
+      "sector": "technology",
+      "programme": "Vacation internship, 12 weeks"
+    },
+    {
+      "title": "Cybersecurity Intern",
+      "sector": "technology",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Digital Marketing Intern",
+      "sector": "media",
+      "programme": "Vacation internship, 12 weeks"
+    },
+    {
+      "title": "Content and Production Intern",
+      "sector": "media",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Film Production Assistant",
+      "sector": "media",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Human Resources Intern",
+      "sector": "professional services",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Legal and Compliance Intern",
+      "sector": "professional services",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Electrical Engineering Intern",
+      "sector": "energy",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Mechanical Engineering Intern",
+      "sector": "energy",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Health, Safety and Environment Intern",
+      "sector": "energy",
+      "programme": "SIWES, 6 months"
+    },
+    {
+      "title": "Project Management Intern",
+      "sector": "construction",
+      "programme": "SIWES, 6 months"
+    }
+  ],
+  "careerEvents": [
+    {
+      "title": "PAU Annual Career Fair",
+      "kind": "fair"
+    },
+    {
+      "title": "Banking and Finance Career Fair",
+      "kind": "fair"
+    },
+    {
+      "title": "Technology and Startup Career Fair",
+      "kind": "fair"
+    },
+    {
+      "title": "Employer Talk: KPMG Nigeria",
+      "kind": "talk"
+    },
+    {
+      "title": "Employer Talk: MTN Nigeria",
+      "kind": "talk"
+    },
+    {
+      "title": "Employer Talk: Nestlé Nigeria",
+      "kind": "talk"
+    },
+    {
+      "title": "Alumni Career Stories",
+      "kind": "talk"
+    },
+    {
+      "title": "Graduate Programme Application Workshop",
+      "kind": "workshop"
+    },
+    {
+      "title": "LinkedIn and Personal Branding Workshop",
+      "kind": "workshop"
+    },
+    {
+      "title": "Interview Skills Workshop",
+      "kind": "workshop"
+    },
+    {
+      "title": "Assessment Centre Simulation",
+      "kind": "workshop"
+    },
+    {
+      "title": "Mock Interview Day: Professional Services",
+      "kind": "mock_interview"
+    },
+    {
+      "title": "Mock Interview Day: Engineering",
+      "kind": "mock_interview"
+    },
+    {
+      "title": "CV Clinic: Final Year",
+      "kind": "cv_clinic"
+    },
+    {
+      "title": "CV Clinic: SIWES Applications",
+      "kind": "cv_clinic"
+    }
+  ],
+  "communityProjects": [
+    {
+      "title": "Reading and Literacy Support",
+      "partner": "Iwerekun Community High School, Lakowe",
+      "hoursRange": "10-20",
+      "verified": true
+    },
+    {
+      "title": "Art Appreciation Sessions",
+      "partner": "Idata Ilagbo Community Senior High School",
+      "hoursRange": "8-16",
+      "verified": true
+    },
+    {
+      "title": "Orphanage Support Visit",
+      "partner": "Rural Area for Christ Outreach (RACO) Orphanage, Ibeju-Lekki",
+      "hoursRange": "6-12",
+      "verified": true
+    },
+    {
+      "title": "Beach and Lagoon Clean-Up",
+      "partner": "Lekki shoreline communities",
+      "hoursRange": "4-8",
+      "verified": false
+    },
+    {
+      "title": "Community Health Outreach",
+      "partner": "Ibeju-Lekki Primary Health Centre",
+      "hoursRange": "8-16",
+      "verified": false
+    },
+    {
+      "title": "Road Safety Awareness",
+      "partner": "Lekki-Epe corridor communities",
+      "hoursRange": "4-8",
+      "verified": false
+    },
+    {
+      "title": "Digital Skills Class for Secondary Schools",
+      "partner": "Akodo community",
+      "hoursRange": "10-20",
+      "verified": false
+    },
+    {
+      "title": "Small Business Bookkeeping Clinic",
+      "partner": "Igando-Oloja market traders",
+      "hoursRange": "8-16",
+      "verified": false
+    },
+    {
+      "title": "Tree Planting and Green Campus",
+      "partner": "Lakowe",
+      "hoursRange": "4-8",
+      "verified": false
+    },
+    {
+      "title": "Maths and Science Clinic",
+      "partner": "Orimedu community school",
+      "hoursRange": "10-20",
+      "verified": false
+    },
+    {
+      "title": "Sports Coaching for Children",
+      "partner": "Awoyaya community field",
+      "hoursRange": "6-12",
+      "verified": false
+    },
+    {
+      "title": "First Aid Training",
+      "partner": "Bogije community",
+      "hoursRange": "6-10",
+      "verified": false
+    },
+    {
+      "title": "Elderly Support Visits",
+      "partner": "Ibeju community",
+      "hoursRange": "4-8",
+      "verified": false
+    },
+    {
+      "title": "Food Bank Sorting",
+      "partner": "Lagos Food Bank, Ajah",
+      "hoursRange": "6-12",
+      "verified": false
+    },
+    {
+      "title": "Career Talk for Secondary Students",
+      "partner": "Sangotedo schools",
+      "hoursRange": "4-8",
+      "verified": false
+    }
+  ],
+  "workStudyRoles": [
+    {
+      "title": "Library Assistant",
+      "unit": "Library",
+      "hoursPerWeek": 12
+    },
+    {
+      "title": "Laboratory Assistant",
+      "unit": "School of Science and Technology",
+      "hoursPerWeek": 10
+    },
+    {
+      "title": "IT Support Assistant",
+      "unit": "ICT Unit",
+      "hoursPerWeek": 12
+    },
+    {
+      "title": "Admissions Front Desk Assistant",
+      "unit": "Admissions Office",
+      "hoursPerWeek": 10
+    },
+    {
+      "title": "Clinic Records Assistant",
+      "unit": "Medical Centre",
+      "hoursPerWeek": 8
+    },
+    {
+      "title": "Sports Complex Assistant",
+      "unit": "Sports and Recreation",
+      "hoursPerWeek": 10
+    },
+    {
+      "title": "Museum Guide Assistant",
+      "unit": "Yemisi Shyllon Museum of Art",
+      "hoursPerWeek": 8
+    },
+    {
+      "title": "Media Studio Assistant",
+      "unit": "School of Media and Communication",
+      "hoursPerWeek": 12
+    },
+    {
+      "title": "Bursary Records Assistant",
+      "unit": "Bursary",
+      "hoursPerWeek": 10
+    },
+    {
+      "title": "Student Affairs Desk Assistant",
+      "unit": "Student Affairs",
+      "hoursPerWeek": 10
+    },
+    {
+      "title": "Residence Hall Assistant",
+      "unit": "Residence Life",
+      "hoursPerWeek": 12
+    },
+    {
+      "title": "Communications Assistant",
+      "unit": "Marketing and Communications",
+      "hoursPerWeek": 10
+    }
+  ],
+  "sportsTeams": [
+    {
+      "name": "Football (Men)",
+      "kind": "team sport"
+    },
+    {
+      "name": "Football (Women)",
+      "kind": "team sport"
+    },
+    {
+      "name": "Basketball (Men)",
+      "kind": "team sport"
+    },
+    {
+      "name": "Basketball (Women)",
+      "kind": "team sport"
+    },
+    {
+      "name": "Volleyball (Men)",
+      "kind": "team sport"
+    },
+    {
+      "name": "Volleyball (Women)",
+      "kind": "team sport"
+    },
+    {
+      "name": "Tennis (Mixed)",
+      "kind": "racket sport"
+    },
+    {
+      "name": "Table Tennis (Mixed)",
+      "kind": "racket sport"
+    },
+    {
+      "name": "Chess Community",
+      "kind": "mind sport"
+    },
+    {
+      "name": "PAU Marathon",
+      "kind": "endurance event"
+    },
+    {
+      "name": "Inter-Hostel Games",
+      "kind": "multi-sport event"
+    },
+    {
+      "name": "Coupe De Escriva",
+      "kind": "tournament"
+    }
+  ],
+  "surveyQuestions": [
+    {
+      "question": "I feel I belong at PAU.",
+      "area": "belonging"
+    },
+    {
+      "question": "I have someone I can talk to when I am struggling.",
+      "area": "support"
+    },
+    {
+      "question": "I can cope with my academic workload.",
+      "area": "academic"
+    },
+    {
+      "question": "I have felt anxious or low in the last two weeks.",
+      "area": "wellbeing"
+    },
+    {
+      "question": "I know where to get help for my mental health.",
+      "area": "help-seeking"
+    },
+    {
+      "question": "My finances are a source of stress for me.",
+      "area": "financial"
+    },
+    {
+      "question": "I feel safe where I live.",
+      "area": "safety"
+    },
+    {
+      "question": "I sleep well most nights.",
+      "area": "health"
+    },
+    {
+      "question": "I take part in at least one activity outside class.",
+      "area": "engagement"
+    },
+    {
+      "question": "My mentor is helpful to me.",
+      "area": "mentoring"
+    },
+    {
+      "question": "I would recommend PAU to a friend.",
+      "area": "satisfaction"
+    },
+    {
+      "question": "I feel prepared for life after graduation.",
+      "area": "career"
+    }
+  ],
+  "medicalVisitReasons": [
+    "Malaria",
+    "Typhoid fever (suspected)",
+    "Upper respiratory tract infection",
+    "Gastroenteritis",
+    "Dysmenorrhoea",
+    "Migraine or headache",
+    "Musculoskeletal sprain",
+    "Asthma exacerbation",
+    "Allergic reaction",
+    "Urinary tract infection",
+    "Stress or anxiety complaint",
+    "Insomnia",
+    "Dental pain",
+    "Eye infection",
+    "Skin infection"
+  ],
+  "hostels": [
+    {
+      "name": "Cooperative Hall",
+      "type": "university_hall",
+      "verified": true,
+      "source": "PAU Student Handbook 2024/2025, p.21"
+    },
+    {
+      "name": "Faith Hall",
+      "type": "private_hostel",
+      "verified": true,
+      "source": "https://www.faithhostel.com/"
+    },
+    {
+      "name": "Queen Mary Hall",
+      "type": "private_hostel",
+      "verified": true,
+      "source": "https://queenmaryhall.com/"
+    },
+    {
+      "name": "Amethyst House",
+      "type": "private_hostel",
+      "verified": true,
+      "source": "https://studentaccommod8.com/location/amethyst-house/"
+    },
+    {
+      "name": "Cedar House",
+      "type": "private_hostel",
+      "verified": true,
+      "source": "https://studentaccommod8.com/location/cedar-house/"
+    },
+    {
+      "name": "Trezadel Hostel",
+      "type": "private_hostel",
+      "verified": true,
+      "source": "https://trezadel.com/"
+    },
+    {
+      "name": "Lagoon View Hall",
+      "type": "university_hall",
+      "verified": false,
+      "source": null
+    },
+    {
+      "name": "Palms Court Hostel",
+      "type": "private_hostel",
+      "verified": false,
+      "source": null
+    }
+  ]
+}

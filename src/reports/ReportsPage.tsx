@@ -8,7 +8,7 @@ import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { useActor, useStaffQueryOptions } from "@/lib/session";
 import { officeMonthStart } from "@/lib/time";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 const DAY = 86_400_000;
 

@@ -26,6 +26,14 @@ export function formatNumber(value: number): string {
 	return whole.format(value);
 }
 
+export function formatCount(value: number, noun: string): string {
+	return `${whole.format(value)} ${value === 1 ? noun : `${noun}s`}`;
+}
+
+export function distinctPhrases(phrases: string[]): string[] {
+	return [...new Set(phrases)].filter((phrase) => !phrases.some((other) => other !== phrase && other.includes(phrase)));
+}
+
 export function formatCompact(value: number): string {
 	return value < 1000 ? whole.format(value) : compact.format(value);
 }

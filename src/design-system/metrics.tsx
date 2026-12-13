@@ -24,17 +24,10 @@ export function MetricCard({
 	}[tone];
 
 	return (
-		<div className="rounded-panel border border-border bg-panel px-4 py-3.5 shadow-panel">
-			<p className="text-[11px] font-medium tracking-wide text-muted uppercase">
-				{label}
-			</p>
+		<div className="sheet relative h-full overflow-hidden px-4 py-3.5">
+			<p className="eyebrow">{label}</p>
 			<div className="mt-2 flex items-baseline gap-1.5">
-				<span
-					className={cx(
-						"numeric text-2xl font-semibold tracking-tight",
-						valueTone,
-					)}
-				>
+				<span className={cx("display text-[38px] leading-none", valueTone)}>
 					{value}
 				</span>
 				{unit ? <span className="text-xs text-muted">{unit}</span> : null}

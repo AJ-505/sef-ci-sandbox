@@ -27,7 +27,7 @@ import {
 	useStaffQuery,
 	useStaffQueryOptions,
 } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 const CONCERN_SEVERITIES = ["medium", "high", "critical"] as const;
 

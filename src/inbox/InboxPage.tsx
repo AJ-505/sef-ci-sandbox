@@ -16,10 +16,10 @@ import {
 	PanelHeader,
 } from "@/design-system/ui";
 import { errorText } from "@/lib/errors";
-import { relativeTime } from "@/lib/format";
+import { formatCount, relativeTime } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { useStaffMutation, useStaffQuery } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 const KIND_WORDS: Record<NotificationKind, string> = {
 	concern_received: "New concern",
@@ -65,7 +65,7 @@ export function InboxPage() {
 						description={
 							items.length === 0
 								? "Nothing yet."
-								: `${items.length} message${items.length === 1 ? "" : "s"}, ${unread.length} unread.`
+								: `${formatCount(items.length, "message")}, ${unread.length} unread.`
 						}
 					/>
 					<PanelBody className="flex flex-col gap-2">

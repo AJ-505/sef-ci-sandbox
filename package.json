@@ -15,7 +15,9 @@
     "check": "biome check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "architecture": "node scripts/architecture.ts"
+    "architecture": "node scripts/architecture.ts",
+    "perf": "node perf/run.ts",
+    "perf:selftest": "node perf/run.ts --self-test"
   },
   "dependencies": {
     "@convex-dev/react-query": "0.1.0",

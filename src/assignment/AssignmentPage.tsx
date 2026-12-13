@@ -28,7 +28,7 @@ import {
 	useStaffMutation,
 	useStaffQuery,
 } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 export function AssignmentPage() {
 	const { actor } = useActor();

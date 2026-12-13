@@ -1,0 +1,47 @@
+name: perf
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Self-test the detector
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm perf:selftest
+
+      - name: Animation performance budgets
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm perf
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-results
+          path: perf-results/
+          if-no-files-found: warn

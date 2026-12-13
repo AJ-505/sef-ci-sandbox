@@ -12,7 +12,7 @@ import { formatCompact, formatDecimal, formatPercent } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { DOMAIN_COLOR_VAR, RISK_COLOR_VAR, UNIT_COLOR_VAR } from "@/lib/risk";
 import { useStaffQuery } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 export function AnalyticsPage() {
 	const { data: overview } = useStaffQuery(api.analytics.overview, {});

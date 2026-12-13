@@ -20,7 +20,7 @@ import { errorText } from "@/lib/errors";
 import { formatNumber, formatPercent, relativeTime } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { useStaffMutation, useStaffQuery } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 import { type ColumnMapping, NO_COLUMNS, previewIsCurrent } from "./mapping";
 
 const SAMPLE = `Student Number,Classes Attended,Classes Held

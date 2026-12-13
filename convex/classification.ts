@@ -269,8 +269,8 @@ function parseScale(answer: string): number | undefined {
 
 function scaleSeverity(value: number, inverted: boolean): Severity {
   if (inverted) {
-    if (value <= 1) return 'critical'
-    if (value === 2) return 'high'
+    if (value >= 5) return 'critical'
+    if (value === 4) return 'high'
     if (value === 3) return 'medium'
     return 'low'
   }
@@ -341,12 +341,11 @@ export function classify(answers: RawAnswer[], mapping: FieldMapping[], context:
     const text = normalize(answer.answer)
     return matchedTerms.some((term) => text.includes(normalize(term)))
   })
-  const serious = isSerious(severity)
   const detail =
     matchedTerms.length > 0 && trigger
       ? `Wrote in the ${context.sourceName} form: "${trigger.answer.trim()}"`
-      : serious && scaleAnswer
-        ? `Gave a serious answer to "${scaleAnswer.question.trim()}" in the ${context.sourceName} form.`
+      : severity !== 'low' && scaleAnswer
+        ? `Gave ${isSerious(severity) ? 'a serious' : 'a worrying'} answer to "${scaleAnswer.question.trim()}" in the ${context.sourceName} form.`
         : `Sent in the ${context.sourceName} form. Nothing worrying.`
 
   const confidence = best ? (matchedTerms.length > 1 ? 0.94 : 0.86) : scaleSeverityValue ? 0.8 : 0.4

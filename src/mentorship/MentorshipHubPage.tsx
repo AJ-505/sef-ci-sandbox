@@ -22,7 +22,7 @@ import { HubCoverage } from "@/hubs/HubCoverage";
 import { formatNumber, formatPercent, relativeTime } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { useStaffMutation, useStaffQuery } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 const MENTOR_TONE: Record<MentorStatus, "accent" | "neutral" | "outline"> = {
 	available: "accent",

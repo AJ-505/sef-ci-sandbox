@@ -1,0 +1,977 @@
+@layer components {
+  .journey-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 22px 20px 28px;
+  }
+
+  .journey-stage {
+    position: relative;
+    order: -1;
+    display: grid;
+    min-width: 0;
+    place-items: center;
+    padding-bottom: 30px;
+  }
+
+  .journey-side {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .journey-side-rest {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    transition: opacity 220ms var(--ease-out-expo);
+  }
+
+  .journey-side-rest[inert] {
+    display: none;
+  }
+
+  .journey-identity {
+    display: flex;
+    flex-direction: column;
+    animation: rise 520ms var(--ease-out-expo) both;
+  }
+
+  .journey-back {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    transition: color 140ms, gap 200ms var(--ease-out-expo);
+  }
+
+  .journey-back:hover {
+    gap: 9px;
+    color: var(--ink);
+  }
+
+  .journey-log {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    margin-top: 16px;
+    padding: 0 13px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 10px 22px -12px var(--accent);
+    transition: background-color 160ms, transform 200ms var(--ease-out-expo);
+  }
+
+  .journey-log:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+  }
+
+  .journey-fact {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  .journey-fact[data-done] {
+    border-color: color-mix(in srgb, var(--risk-low) 30%, transparent);
+    background: var(--risk-low-soft);
+    color: var(--risk-low);
+  }
+
+  .journey-employ {
+    padding: 16px 16px 14px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--panel-sheen), var(--panel);
+    box-shadow: var(--shadow-sm);
+    animation: rise 620ms 80ms var(--ease-out-expo) both;
+  }
+
+  .journey-band {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .journey-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .journey-steps li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 9px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink-soft);
+  }
+
+  .journey-steps li > span {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    place-items: center;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .radar {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .radar-ring,
+  .radar-spoke {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 1;
+  }
+
+  .radar-reference {
+    fill: none;
+    stroke: var(--faint);
+    stroke-width: 1.2;
+    stroke-dasharray: 3 4;
+  }
+
+  .radar-compare {
+    fill: var(--tone-sky);
+    fill-opacity: 0.1;
+    stroke: var(--tone-sky);
+    stroke-width: 1.2;
+    stroke-dasharray: 2 3;
+  }
+
+  .radar-shape {
+    transform-origin: 0 0;
+    animation: radar-in 900ms 240ms var(--ease-out-expo) both;
+  }
+
+  .radar-area {
+    fill: var(--accent);
+    fill-opacity: 0.16;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+
+  .dark .radar-area {
+    fill-opacity: 0.26;
+  }
+
+  .radar-dot {
+    fill: var(--panel);
+    stroke: var(--accent);
+    stroke-width: 2;
+  }
+
+  .radar-label {
+    fill: var(--muted);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+
+  .radar-score {
+    fill: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+  }
+
+  .constellation {
+    position: relative;
+    width: min(100%, calc((100dvh - 200px) * 1000 / 660));
+    min-width: min(100%, 520px);
+    aspect-ratio: 1000 / 660;
+    container-type: inline-size;
+    user-select: none;
+  }
+
+  .constellation-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .constellation-orbit {
+    fill: none;
+    stroke: var(--border-strong);
+    stroke-width: 1;
+    stroke-dasharray: 2 7;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.8;
+    animation: fade 900ms both;
+  }
+
+  .constellation-orbit-inner {
+    opacity: 0.4;
+  }
+
+  .ray {
+    transition: opacity 220ms;
+  }
+
+  .ray-line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--weight);
+    stroke-linecap: round;
+    stroke-dasharray: var(--length);
+    opacity: 0.42;
+    animation: ray-draw 1000ms var(--ease-out-expo) both;
+    animation-delay: calc(240ms + var(--i) * 42ms);
+    transition: opacity 220ms;
+  }
+
+  .ray[data-quiet] .ray-line {
+    stroke-dasharray: 1.5 6;
+    opacity: 0.3;
+    animation: fade 700ms both;
+    animation-delay: calc(240ms + var(--i) * 42ms);
+  }
+
+  .ray-head {
+    fill: currentColor;
+    opacity: 0.6;
+    animation: fade 360ms both;
+    animation-delay: calc(760ms + var(--i) * 42ms);
+    transition: opacity 220ms;
+  }
+
+  .ray[data-quiet] .ray-head {
+    opacity: 0.3;
+  }
+
+  .ray-flow {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: calc(var(--weight) + 0.8);
+    stroke-linecap: round;
+    stroke-dasharray: 2 16;
+    opacity: 0;
+    transition: opacity 200ms;
+  }
+
+  .ray[data-on] .ray-line {
+    opacity: 0.9;
+  }
+
+  .ray[data-on] .ray-head {
+    opacity: 1;
+  }
+
+  .ray[data-on] .ray-flow {
+    opacity: 1;
+    animation: ray-flow 900ms linear 3;
+  }
+
+  .constellation[data-lit] .ray:not([data-on]) {
+    opacity: 0.28;
+  }
+
+  .constellation-core {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    aspect-ratio: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    translate: -50% -50%;
+    border-radius: 999px;
+    background: radial-gradient(circle at 34% 28%, var(--tone-sky), var(--accent) 56%, var(--tone-royal));
+    box-shadow:
+      0 22px 50px -20px var(--accent),
+      0 0 0 9px color-mix(in srgb, var(--accent) 10%, transparent),
+      0 0 0 20px color-mix(in srgb, var(--accent) 5%, transparent),
+      inset 0 2px 0 rgb(255 255 255 / 0.3);
+    animation: core-in 800ms var(--ease-spring) both;
+  }
+
+  .dark .constellation-core {
+    background: radial-gradient(circle at 34% 28%, #bfe4ff, var(--tone-azure) 40%, var(--tone-royal) 88%);
+    box-shadow:
+      0 0 60px -6px color-mix(in srgb, var(--accent) 70%, transparent),
+      0 0 0 9px color-mix(in srgb, var(--accent) 12%, transparent),
+      0 0 0 20px color-mix(in srgb, var(--accent) 6%, transparent),
+      inset 0 2px 0 rgb(255 255 255 / 0.35);
+  }
+
+  .constellation-core-halo {
+    position: absolute;
+    inset: -60%;
+    z-index: -1;
+    border-radius: 999px;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), transparent);
+    pointer-events: none;
+  }
+
+  .constellation-initials {
+    font-size: clamp(30px, 6.2cqi, 64px);
+    line-height: 1;
+    letter-spacing: 0.01em;
+    color: #fff;
+    text-shadow: 0 2px 12px rgb(10 30 90 / 0.35);
+  }
+
+  .constellation-risk {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px 2px 6px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.16);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24);
+    color: #fff;
+    font-size: clamp(9px, 1.1cqi, 11px);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: capitalize;
+    white-space: nowrap;
+  }
+
+  .constellation-risk-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85);
+  }
+
+  .planet {
+    position: absolute;
+    z-index: 2;
+    display: grid;
+    aspect-ratio: 1;
+    place-items: center;
+    translate: -50% -50%;
+    border-radius: 999px;
+    animation: planet-in 620ms var(--ease-spring) both;
+    animation-delay: calc(320ms + var(--i) * 42ms);
+    transition: opacity 220ms;
+  }
+
+  .planet:focus-visible {
+    outline: none;
+  }
+
+  .planet-body {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+    border-radius: 999px;
+    background: radial-gradient(circle at 32% 26%, color-mix(in srgb, currentColor 26%, var(--panel)), color-mix(in srgb, currentColor 10%, var(--panel)) 72%);
+    box-shadow:
+      0 12px 26px -14px color-mix(in srgb, currentColor 90%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.5);
+    transition: scale 320ms var(--ease-spring), background-color 200ms, box-shadow 220ms;
+  }
+
+  .dark .planet-body {
+    background: radial-gradient(circle at 32% 26%, color-mix(in srgb, currentColor 34%, var(--panel)), color-mix(in srgb, currentColor 12%, var(--panel)) 74%);
+    box-shadow:
+      0 0 26px -8px color-mix(in srgb, currentColor 80%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.14);
+  }
+
+  .planet[data-recent]::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border: 1.5px solid color-mix(in srgb, currentColor 42%, transparent);
+    border-radius: 999px;
+    pointer-events: none;
+    transition: inset 320ms var(--ease-spring), border-color 200ms;
+  }
+
+  .planet:hover .planet-body,
+  .planet:focus-visible .planet-body,
+  .planet[data-lit] .planet-body {
+    scale: 1.14;
+  }
+
+  .planet:hover::before,
+  .planet[data-lit]::before {
+    inset: -11px;
+    border-color: color-mix(in srgb, currentColor 65%, transparent);
+  }
+
+  .planet:focus-visible .planet-body {
+    box-shadow:
+      0 0 0 2px var(--board),
+      0 0 0 4px currentColor;
+  }
+
+  .planet[data-open] .planet-body svg {
+    color: var(--panel);
+  }
+
+  .planet[data-open] .planet-body {
+    border-color: transparent;
+    background: currentColor;
+    box-shadow: 0 0 0 6px color-mix(in srgb, currentColor 18%, transparent), 0 14px 30px -12px currentColor;
+  }
+
+  .planet[data-quiet] .planet-body {
+    border-style: dashed;
+    background: var(--panel);
+    box-shadow: none;
+  }
+
+  .planet[data-quiet]:not([data-lit]) .planet-body svg {
+    opacity: 0.55;
+  }
+
+  .constellation[data-lit] .planet:not([data-lit]) {
+    opacity: 0.42;
+  }
+
+  .planet-label {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    translate: -50% 0;
+    color: var(--ink-soft);
+    font-size: clamp(10px, 1.3cqi, 12.5px);
+    font-weight: 500;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .planet[data-above] .planet-label {
+    top: auto;
+    bottom: calc(100% + 6px);
+  }
+
+  .planet[data-lit] .planet-label,
+  .planet[data-open] .planet-label {
+    color: var(--ink);
+  }
+
+  .planet-count {
+    color: var(--faint);
+    font-size: 0.88em;
+  }
+
+  .planet-badge {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--panel);
+    box-shadow: 0 0 0 2px var(--panel);
+    pointer-events: none;
+  }
+
+  .planet-flag {
+    top: -3px;
+    right: -3px;
+  }
+
+  .planet-lock {
+    bottom: -2px;
+    left: -2px;
+    width: 17px;
+    height: 17px;
+    border: 1px solid var(--border-strong);
+    color: var(--muted);
+  }
+
+  .constellation-caption {
+    position: absolute;
+    top: calc(100% + 2px);
+    right: 0;
+    left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 14px;
+    font-size: 12.5px;
+    animation: fade 500ms 900ms both;
+  }
+
+  .journey-card {
+    position: relative;
+    z-index: 20;
+    overflow: hidden auto;
+    border: 1px solid color-mix(in srgb, currentColor 24%, var(--border));
+    border-radius: 22px;
+    background:
+      radial-gradient(130% 50% at 0% 0%, color-mix(in srgb, currentColor 12%, transparent), transparent 70%),
+      var(--panel);
+    box-shadow: var(--shadow-float);
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .journey-card-body {
+    padding: 18px 18px 20px;
+  }
+
+  .journey-card-icon {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 12px;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 24%, transparent);
+  }
+
+  .journey-card-tools {
+    display: flex;
+    gap: 4px;
+  }
+
+  .journey-card-tools button {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--muted);
+    transition: color 140ms, border-color 140ms, transform 160ms var(--ease-out-expo);
+  }
+
+  .journey-card-tools button:hover {
+    border-color: var(--border-strong);
+    color: var(--ink);
+    transform: translateY(-1px);
+  }
+
+  .journey-card-note {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, currentColor 8%, var(--panel-muted));
+    color: var(--ink-soft);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .journey-card-label {
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .journey-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    margin-top: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--border);
+  }
+
+  .journey-stat {
+    min-width: 0;
+    padding: 9px 12px 10px;
+    background: var(--panel);
+  }
+
+  .journey-stat dt {
+    color: var(--muted);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .journey-stat dd {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 14.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .journey-weeks {
+    display: grid;
+    height: 76px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .journey-week {
+    display: grid;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 4px;
+  }
+
+  .journey-week-bar {
+    display: block;
+    width: 100%;
+    border-radius: 4px 4px 2px 2px;
+    background: currentColor;
+    opacity: 0.5;
+    transform-origin: bottom;
+    animation: grow-y 700ms var(--ease-out-expo) both;
+    animation-delay: calc(280ms + var(--i) * 22ms);
+  }
+
+  .journey-week[data-now] .journey-week-bar {
+    opacity: 1;
+  }
+
+  .journey-week-label {
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    text-align: center;
+  }
+
+  .journey-week[data-now] .journey-week-label {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .journey-series {
+    display: block;
+    width: 100%;
+    height: 54px;
+    overflow: visible;
+  }
+
+  .journey-series-area {
+    fill: currentColor;
+    opacity: 0.1;
+  }
+
+  .journey-series-line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .journey-timeline {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .journey-timeline::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 4px;
+    width: 1px;
+    background: var(--border);
+  }
+
+  .journey-event {
+    position: relative;
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .journey-event-dot {
+    position: relative;
+    z-index: 1;
+    width: 9px;
+    height: 9px;
+    margin-top: 5px;
+    border-radius: 999px;
+    box-shadow: 0 0 0 3px var(--panel);
+  }
+
+  .journey-event-dot[data-record] {
+    outline: 1.5px solid currentColor;
+    outline-offset: 1.5px;
+  }
+
+  .journey-card-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: gap 200ms var(--ease-out-expo);
+  }
+
+  .journey-card-link:hover {
+    gap: 10px;
+  }
+
+  .journey-lanes {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .journey-lane {
+    display: grid;
+    width: 100%;
+    min-width: 600px;
+    grid-template-columns: 158px repeat(12, minmax(18px, 1fr)) 44px;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    text-align: left;
+    transition: background-color 150ms;
+  }
+
+  .journey-lane:not(.journey-lane-head):hover,
+  .journey-lane:focus-visible {
+    outline: none;
+    background: color-mix(in srgb, currentColor 9%, transparent);
+  }
+
+  .journey-lane-head {
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .journey-lane-week {
+    text-align: center;
+  }
+
+  .journey-lane-week[data-now] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .journey-lane-name {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 9px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .journey-cell {
+    position: relative;
+    height: 22px;
+    border-radius: 5px;
+    background: color-mix(in srgb, currentColor calc(12% + var(--level) * 88%), var(--panel-sunken));
+  }
+
+  .journey-cell[data-empty] {
+    background: var(--panel-sunken);
+  }
+
+  .journey-cell[data-flag]::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--risk-high);
+    box-shadow: 0 0 0 1.5px var(--panel);
+  }
+
+  .journey-lately {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-inline: -8px;
+  }
+
+  .journey-lately button {
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 7px 8px;
+    border-radius: 10px;
+    text-align: left;
+    transition: background-color 150ms;
+  }
+
+  .journey-lately button:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  .journey-lately .journey-event-dot {
+    flex-shrink: 0;
+    margin-top: 6px;
+    box-shadow: none;
+  }
+
+  .journey-care {
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--panel-sheen), var(--panel);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .journey-care-item {
+    display: block;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel-muted);
+  }
+
+  .journey-care-link {
+    transition: border-color 160ms, transform 200ms var(--ease-out-expo);
+  }
+
+  .journey-care-link:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+
+  .journey-care-empty {
+    padding: 12px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .journey-meter {
+    flex: 1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--panel-sunken);
+  }
+
+  .journey-meter > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transform-origin: left;
+    animation: grow-x 900ms var(--ease-out-expo) both;
+  }
+
+  @media (min-width: 1024px) {
+    .journey-hero {
+      grid-template-columns: minmax(320px, 360px) minmax(0, 1fr);
+      gap: 28px;
+      padding: 24px 32px 30px;
+    }
+
+    .journey-stage {
+      order: 0;
+    }
+
+    .journey-side-rest[inert] {
+      display: flex;
+      opacity: 0;
+    }
+
+    .journey-card {
+      position: absolute;
+      inset: 0;
+    }
+  }
+}
+
+@keyframes ray-draw {
+  from {
+    stroke-dashoffset: var(--length);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ray-flow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+@keyframes planet-in {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+
+@keyframes core-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes radar-in {
+  from {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ray-line,
+  .ray-head,
+  .planet,
+  .constellation-core,
+  .radar-shape,
+  .journey-week-bar,
+  .journey-meter > span {
+    animation: none;
+  }
+
+  .ray[data-on] .ray-flow {
+    animation: none;
+  }
+}

@@ -8,7 +8,7 @@ import {
 import { ConvexProvider } from "convex/react";
 import { SessionGate } from "@/lib/session";
 import { ThemeProvider } from "@/lib/theme";
-import { AppShell } from "@/shell/AppShell";
+import { Deck } from "@/shell/Deck";
 import { SignInPage } from "@/sign-in/SignInPage";
 import appCss from "@/styles.css?url";
 
@@ -51,7 +51,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				<ConvexProvider client={convexQueryClient.convexClient}>
 					<ThemeProvider>
 						<SessionGate signedOut={<SignInPage />}>
-							<AppShell>{children}</AppShell>
+							<Deck>{children}</Deck>
 						</SessionGate>
 					</ThemeProvider>
 				</ConvexProvider>

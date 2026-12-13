@@ -14,7 +14,7 @@ import {
 import { formatDate } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { useActor, useStaffQuery } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 import {
 	DESK_LABELS,
 	DueText,

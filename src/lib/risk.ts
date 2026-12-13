@@ -3,7 +3,6 @@ import type {
 	Severity,
 	SignalDomain,
 	SupportUnit,
-	TouchpointKey,
 } from "@convex/constants";
 
 export const RISK_CHIP: Record<Severity, string> = {
@@ -35,47 +34,30 @@ export const RISK_STROKE: Record<Severity, string> = {
 };
 
 export const DOMAIN_COLOR_VAR: Record<SignalDomain, string> = {
-	academic: "var(--accent)",
-	engagement: "var(--risk-low)",
-	wellbeing: "var(--risk-medium)",
-	support: "#6366f1",
-	financial: "var(--risk-high)",
-	residence: "#0ea5e9",
-	co_curricular: "#a855f7",
+	academic: "var(--tone-cobalt)",
+	engagement: "var(--tone-cyan)",
+	wellbeing: "var(--tone-sun)",
+	support: "var(--tone-indigo)",
+	financial: "var(--tone-ember)",
+	residence: "var(--tone-azure)",
+	co_curricular: "var(--tone-lilac)",
 };
 
 export const RISK_COLOR_VAR: Record<RiskType, string> = {
-	attendance: "var(--accent)",
-	academic: "#0ea5e9",
-	wellbeing: "var(--risk-medium)",
-	financial: "var(--risk-high)",
-	residence: "#a855f7",
-	engagement: "var(--risk-low)",
+	attendance: "var(--tone-cobalt)",
+	academic: "var(--tone-azure)",
+	wellbeing: "var(--tone-sun)",
+	financial: "var(--tone-ember)",
+	residence: "var(--tone-lilac)",
+	engagement: "var(--tone-cyan)",
 };
 
 export const UNIT_COLOR_VAR: Record<SupportUnit, string> = {
-	guidance_counselling: "var(--accent)",
-	medical_centre: "#0ea5e9",
-	residence_life: "#a855f7",
-	academic_support: "#6366f1",
-	mentoring: "var(--risk-low)",
-	student_affairs: "var(--risk-medium)",
-	finance: "#14b8a6",
-};
-
-export const TOUCHPOINT_GROUP: Record<TouchpointKey, SignalDomain> = {
-	sis: "academic",
-	student_affairs: "support",
-	medical_centre: "wellbeing",
-	guidance_counselling: "wellbeing",
-	chaplaincy: "wellbeing",
-	museum_arts: "co_curricular",
-	residence_life: "residence",
-	student_clubs: "co_curricular",
-	student_council: "engagement",
-	sports_rec: "engagement",
-	work_study: "financial",
-	community_service: "co_curricular",
-	mentoring: "support",
-	feedback_surveys: "engagement",
+	guidance_counselling: "var(--tone-periwinkle)",
+	medical_centre: "var(--tone-coral)",
+	residence_life: "var(--tone-azure)",
+	academic_support: "var(--tone-cobalt)",
+	mentoring: "var(--tone-sky)",
+	student_affairs: "var(--tone-indigo)",
+	finance: "var(--tone-sun)",
 };

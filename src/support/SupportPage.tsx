@@ -20,7 +20,7 @@ import { formatDate } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { UNIT_COLOR_VAR } from "@/lib/risk";
 import { useStaffQuery, useStaffQueryOptions } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 const ANY = "all";
 

@@ -70,6 +70,11 @@ async function setup() {
 	return { t, studentId, alertId: concern.alertId as Id<"alerts"> };
 }
 
+async function conductNote(t: Awaited<ReturnType<typeof setup>>["t"], token: string, studentId: Id<"students">) {
+	const journey = await t.query(api.journey.studentJourney, { token, studentId, day: Date.now() });
+	return journey?.touchpoints.flatMap((point) => point.events).find((event) => event.title === "Conduct note");
+}
+
 const READERS = [
 	["affairs", true],
 	["medical", false],
@@ -87,14 +92,10 @@ describe("a restricted record", () => {
 		}
 	});
 
-	it("keeps its text out of the student profile", async () => {
+	it("keeps its text out of the student journey", async () => {
 		const { t, studentId } = await setup();
 		for (const [token, revealable] of READERS) {
-			const profile = await t.query(api.analytics.studentProfile, {
-				token,
-				studentId,
-			});
-			const conduct = profile?.signals.find((row) => row.title === "Conduct note");
+			const conduct = await conductNote(t, token, studentId);
 			expect(conduct).toMatchObject({ detail: "", redacted: true, revealable });
 		}
 	});
@@ -113,11 +114,7 @@ describe("a restricted record", () => {
 
 	it("comes back only through an audited reveal by an office that may read it", async () => {
 		const { t, studentId } = await setup();
-		const profile = await t.query(api.analytics.studentProfile, {
-			token: "director",
-			studentId,
-		});
-		const logId = profile?.signals.find((row) => row.title === "Conduct note")?.logId;
+		const logId = (await conductNote(t, "director", studentId))?.logId;
 		if (!logId) throw new Error("The conduct note has no log.");
 		await expect(
 			t.mutation(api.capture.revealNote, {
@@ -143,8 +140,7 @@ describe("a restricted record", () => {
 describe("the audit trail", () => {
 	it("names offices and record kinds in words, not code names", async () => {
 		const { t, studentId } = await setup();
-		const profile = await t.query(api.analytics.studentProfile, { token: "director", studentId });
-		const logId = profile?.signals.find((row) => row.title === "Conduct note")?.logId;
+		const logId = (await conductNote(t, "director", studentId))?.logId;
 		if (!logId) throw new Error("The conduct note has no log.");
 		await t.mutation(api.capture.revealNote, { token: "director", logId, reason: "Disciplinary panel review" });
 		const trail = await t.query(api.audit.trail, { token: "director" });

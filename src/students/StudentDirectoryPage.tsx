@@ -20,7 +20,7 @@ import {
 import { formatDecimal } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { useStaffQuery, useStaffQueryOptions } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 const ANY = "all";
 

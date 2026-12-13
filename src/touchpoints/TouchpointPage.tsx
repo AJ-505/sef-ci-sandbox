@@ -12,9 +12,10 @@ import {
 } from "@/design-system/ui";
 import { relativeTime } from "@/lib/format";
 import { api } from "@/lib/queries";
-import { DOMAIN_COLOR_VAR, TOUCHPOINT_GROUP } from "@/lib/risk";
+import { DOMAIN_COLOR_VAR } from "@/lib/risk";
+import { TOUCHPOINT_GROUP } from "@/lib/touchpoints";
 import { useStaffQuery } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 import { SignalText } from "@/students/SignalText";
 
 export function TouchpointPage() {

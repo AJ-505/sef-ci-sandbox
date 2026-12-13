@@ -1,4 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { OverviewPage } from "@/overview/OverviewPage";
+import { touchpointSearch } from "@/lib/touchpoints";
+import { PulsePage } from "@/overview/PulsePage";
 
-export const Route = createFileRoute("/")({ component: OverviewPage });
+export const Route = createFileRoute("/")({
+	validateSearch: touchpointSearch,
+	component: PulsePage,
+});

@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { DomainLegend, SignalTrendChart } from "@/design-system/charts";
 import { MetricCard } from "@/design-system/metrics";
 import {
-	Button,
 	EmptyState,
 	Panel,
 	PanelBody,
@@ -19,13 +18,12 @@ import {
 } from "@/issues/parts";
 import { formatNumber } from "@/lib/format";
 import { api } from "@/lib/queries";
-import { firstName, useActor, useStaffQuery } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { useActor, useStaffQuery } from "@/lib/session";
 
 const WEEK = 7 * 86_400_000;
 const LIST_SIZE = 6;
 
-export function OverviewPage() {
+export function Desk() {
 	const { actor } = useActor();
 	const { data: open } = useStaffQuery(api.issues.open, {});
 	const { data: solved } = useStaffQuery(api.issues.recentlyResolved, {});
@@ -39,91 +37,73 @@ export function OverviewPage() {
 	);
 
 	return (
-		<>
-			<PageHeader
-				title={`Welcome, ${firstName(actor.fullName)}`}
-				description={`${actor.title}. Here is what needs attention today.`}
-				actions={
-					<Link to="/issues" search={{ view: "mine" }}>
-						<Button variant="primary" size="md">
-							Open my issues
-							<ArrowRight size={15} weight="bold" />
-						</Button>
-					</Link>
-				}
-			/>
-			<PageBody className="flex flex-col gap-5">
-				<div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-					<Tile
-						view="mine"
-						label={
-							actor.layer === "officer" ? "Waiting for you" : "At your office"
+		<div className="flex flex-col gap-5">
+			<div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+				<Tile
+					view="mine"
+					label={actor.layer === "officer" ? "Waiting for you" : "At your office"}
+					value={mine.length}
+					caption="Open issues you hold"
+					tone="accent"
+				/>
+				<Tile
+					view="late"
+					label="Late"
+					value={late.length}
+					caption="Past the date they were due"
+					tone={late.length > 0 ? "danger" : "default"}
+				/>
+				<Tile
+					view="vc"
+					label="Waiting for a top decision"
+					value={withVc.length}
+					caption="With the Vice-Chancellor's office"
+					tone={withVc.length > 0 ? "warn" : "default"}
+				/>
+				<Tile
+					view="solved"
+					label="Solved this week"
+					value={solvedThisWeek.length}
+					caption="Closed in the last 7 days"
+				/>
+			</div>
+
+			<div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+				<Panel className="xl:col-span-2">
+					<PanelHeader
+						title={actor.layer === "officer" ? "Your list" : "At your office"}
+						description="Most serious first. Open one to act on it."
+						action={
+							<Link
+								to="/issues"
+								search={{ view: "mine" }}
+								className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+							>
+								See all {mine.length}
+								<ArrowRight size={13} weight="bold" />
+							</Link>
 						}
-						value={mine.length}
-						caption="Open issues you hold"
-						tone="accent"
 					/>
-					<Tile
-						view="late"
-						label="Late"
-						value={late.length}
-						caption="Past the date they were due"
-						tone={late.length > 0 ? "danger" : "default"}
-					/>
-					<Tile
-						view="vc"
-						label="Waiting for a top decision"
-						value={withVc.length}
-						caption="With the Vice-Chancellor's office"
-						tone={withVc.length > 0 ? "warn" : "default"}
-					/>
-					<Tile
-						view="solved"
-						label="Solved this week"
-						value={solvedThisWeek.length}
-						caption="Closed in the last 7 days"
-					/>
-				</div>
-
-				<div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-					<Panel className="xl:col-span-2">
-						<PanelHeader
-							title={actor.layer === "officer" ? "Your list" : "At your office"}
-							description="Most serious first. Open one to act on it."
-							action={
-								<Link
-									to="/issues"
-									search={{ view: "mine" }}
-									className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-								>
-									See all {mine.length}
-									<ArrowRight size={13} weight="bold" />
-								</Link>
-							}
-						/>
-						<PanelBody>
-							{mine.length === 0 ? (
-								<EmptyState
-									title="All clear"
-									description="Nothing is waiting for you right now."
-								/>
-							) : (
-								<ul className="flex flex-col">
-									{mine.slice(0, LIST_SIZE).map((issue) => (
-										<li key={issue._id}>
-											<IssueLine issue={issue} now={now} />
-										</li>
-									))}
-								</ul>
-							)}
-						</PanelBody>
-					</Panel>
-					<WhereIssuesAre open={open} />
-				</div>
-
-				<RaisedLately />
-			</PageBody>
-		</>
+					<PanelBody>
+						{mine.length === 0 ? (
+							<EmptyState
+								title="All clear"
+								description="Nothing is waiting for you right now."
+							/>
+						) : (
+							<ul className="flex flex-col">
+								{mine.slice(0, LIST_SIZE).map((issue) => (
+									<li key={issue._id}>
+										<IssueLine issue={issue} now={now} />
+									</li>
+								))}
+							</ul>
+						)}
+					</PanelBody>
+				</Panel>
+				<WhereIssuesAre open={open} />
+			</div>
+		</div>
 	);
 }
 
@@ -217,7 +197,7 @@ function WhereIssuesAre({ open }: { open: Array<Issue> }) {
 	);
 }
 
-function RaisedLately() {
+export function RaisedLately() {
 	const { data: trend } = useStaffQuery(api.analytics.signalTrend, {
 		months: 6,
 	});

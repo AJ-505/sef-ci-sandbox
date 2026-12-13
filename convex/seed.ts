@@ -383,7 +383,7 @@ function buildStudent(rand: () => number, index: number, now: number): Generated
 
   const indicators: GeneratedStudent['indicators'] = candidates.slice(0, Math.max(0, indicatorCount)).map((type) => ({
     type,
-    level: severityFor(profile.level, rand() < 0.35 ? -1 : 0),
+    level: severityFor(profile.level, profile.level !== 'medium' && rand() < 0.35 ? -1 : 0),
     score: Math.round(55 + rand() * 45),
     rationale: RISK_RATIONALE[type][Math.floor(rand() * RISK_RATIONALE[type].length)],
     detectedAt: now - Math.floor(rand() * 40 * DAY),

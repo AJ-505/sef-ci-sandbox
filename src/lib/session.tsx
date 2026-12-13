@@ -4,6 +4,7 @@ import { useConvexAction, useConvexMutation } from "@convex-dev/react-query";
 import {
 	type UseSuspenseQueryOptions,
 	useMutation,
+	useQuery,
 	useSuspenseQuery,
 } from "@tanstack/react-query";
 import type {
@@ -194,6 +195,14 @@ export function useStaffQuery<Q extends StaffFunction<"query">>(
 	args: StaffArgs<Q>,
 ) {
 	return useSuspenseQuery(useStaffQueryOptions(query, args));
+}
+
+export function useStaffQueryWhen<Q extends StaffFunction<"query">>(
+	query: Q,
+	args: StaffArgs<Q>,
+	enabled: boolean,
+) {
+	return useQuery({ ...useStaffQueryOptions(query, args), enabled });
 }
 
 export function useStaffMutation<M extends StaffFunction<"mutation">>(

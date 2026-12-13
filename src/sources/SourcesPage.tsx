@@ -49,7 +49,7 @@ import {
 	useStaffQuery,
 	useStaffQueryOptions,
 } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 import { webhookUrl } from "@/sources/webhook";
 
 const PROVIDER_ICON: Record<

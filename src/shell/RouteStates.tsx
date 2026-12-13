@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Button, EmptyState } from "@/design-system/ui";
 import { errorText } from "@/lib/errors";
-import { PageBody } from "@/shell/AppShell";
+import { PageBody } from "@/shell/Page";
 
 export function NotFoundPage() {
 	return (

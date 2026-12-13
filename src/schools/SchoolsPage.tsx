@@ -5,7 +5,7 @@ import { formatDecimal, formatPercent } from "@/lib/format";
 import { api } from "@/lib/queries";
 import { RISK_TEXT } from "@/lib/risk";
 import { useStaffQuery } from "@/lib/session";
-import { PageBody, PageHeader } from "@/shell/AppShell";
+import { PageBody, PageHeader } from "@/shell/Page";
 
 function band(rate: number): Severity {
 	if (rate < 0.12) return "low";

@@ -11,7 +11,7 @@ type Signal = {
 	detail: string;
 	redacted: boolean;
 	revealable: boolean;
-	logId?: Id<"logs">;
+	logId?: Id<"logs"> | null;
 };
 
 export function SignalText({
@@ -38,7 +38,7 @@ function RedactedNote({
 	revealable,
 }: {
 	studentName: string;
-	logId: Id<"logs"> | undefined;
+	logId: Id<"logs"> | null | undefined;
 	revealable: boolean;
 }) {
 	const [open, setOpen] = useState(false);
